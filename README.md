@@ -19,6 +19,10 @@ ESP32-C3 Super Mini · L298N · 2 motor TT vàng 1:48 · hộp pin 2 × 18650 (7
 | GND | GND | chung mass bắt buộc |
 | +12V | pin + (qua công tắc) | 7.4 V |
 
+**Đo pin (tuỳ chọn):** pin (+) → R 100 kΩ → **GPIO1** → R 33 kΩ → GND. Giao diện hiện % + điện áp;
+< 6.8 V cảnh báo vàng, < 6.4 V đỏ và xe giới hạn tốc độ 50 %. Chưa lắp thì hiện "--".
+Sai số: đo pin bằng đồng hồ, đặt `BAT_CAL = V_thật / V_xe_báo` trong `config.h`.
+
 OUT1/OUT2 → motor trái, OUT3/OUT4 → motor phải. Quay ngược thì đảo `INVERT_*` trong `config.h`.
 Tránh GPIO2/8/9 (chân strapping), 18/19 (USB), 20/21 (UART).
 
@@ -51,7 +55,7 @@ An toàn: mất lệnh 500 ms (mất Bluetooth, khoá màn hình) → xe tự d�
 - `firmware/xe_xich/` — sketch Arduino (`config.h` chân, UUID BLE, thông số)
 - `ui/index.html` — giao diện điện thoại; push lên `main` là GitHub Actions tự đăng lên Pages
 
-Giao thức BLE: ghi `d <trái> <phải>` (−100..100, 20 lần/s) hoặc `s` (dừng) vào đặc tính CMD; xe notify `t <ms> <duty_trái> <duty_phải>` mỗi giây qua TEL (UUID trong `config.h`).
+Giao thức BLE: ghi `d <trái> <phải>` (−100..100, 20 lần/s) hoặc `s` (dừng) vào đặc tính CMD; xe notify `t <ms> <duty_trái> <duty_phải> <pin_mV> <rssi_dBm>` mỗi giây (giao diện hiện pin + vạch sóng) qua TEL (UUID trong `config.h`).
 
 ## Cần chỉnh khi thử thật
 - `PWM_MIN` (mặc định 90/255): duty nhỏ nhất xe bắt đầu bò với xích.

@@ -31,6 +31,17 @@
 #define PWM_BITS   8      // duty 0..255
 #define PWM_MIN    90     // duty nhỏ nhất làm motor TT nhúc nhích dưới tải xích (chỉnh sau khi thử)
 
+// ---- Đo pin (2 × 18650 nối tiếp, 6.0–8.4 V) ----
+// Mạch chia áp: pin (+) → R1 100k → GPIO1 → R2 33k → GND. 8.4 V → ~2.08 V ở chân ADC.
+// Chưa lắp mạch chia thì chân đọc ~0 V → giao diện ghi "--" và không giới hạn tốc độ.
+#define PIN_BAT        1
+#define BAT_R1         100.0f
+#define BAT_R2         33.0f
+#define BAT_CAL        1.00f   // hệ số hiệu chỉnh: đo pin bằng đồng hồ, đặt = V_thật / V_xe_báo
+#define BAT_LOW_MV     6800    // 3.4 V/cell: cảnh báo trên giao diện
+#define BAT_CRIT_MV    6400    // 3.2 V/cell: giới hạn tốc độ để bảo vệ pin
+#define BAT_CRIT_MAXPCT 50     // tốc độ tối đa khi pin cạn (%)
+
 // ---- An toàn ----
 #define FAILSAFE_MS   500   // mất lệnh quá thời gian này → dừng
 #define RAMP_STEP     12    // thay đổi duty tối đa mỗi chu kỳ 10 ms (khởi động mềm, đỡ sụt áp)

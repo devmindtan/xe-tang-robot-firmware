@@ -20,6 +20,20 @@ header{display:flex;gap:8px;align-items:center;justify-content:space-between;pad
 #bt.on i{background:#3ddc84}
 @keyframes blink{50%{opacity:.2}}
 #fs{font-size:20px;padding:6px 12px;line-height:1}
+/* Thông số xe: pin + sóng */
+.stats{display:flex;gap:14px;align-items:center;margin-left:auto;font:600 14px ui-monospace,monospace}
+.stat{display:flex;align-items:center;gap:6px;opacity:.35}
+.stat.live{opacity:1}
+.bat{position:relative;width:30px;height:14px;border:2px solid #aab;border-radius:3px}
+.bat::after{content:"";position:absolute;right:-5px;top:3px;width:3px;height:5px;background:#aab;border-radius:0 1px 1px 0}
+.bat i{position:absolute;left:1px;top:1px;bottom:1px;width:0;border-radius:1px;background:#3ddc84}
+.stat.low .bat i{background:#e0b84f}.stat.low{color:#e0b84f}
+.stat.crit .bat i{background:#e05a4f}.stat.crit{color:#e05a4f;animation:blink 1s infinite}
+.sig{display:flex;align-items:flex-end;gap:2px;height:14px}
+.sig b{width:4px;background:#3a414a;border-radius:1px}
+.sig b:nth-child(1){height:25%}.sig b:nth-child(2){height:50%}.sig b:nth-child(3){height:75%}.sig b:nth-child(4){height:100%}
+.sig b.on{background:#4b8bd8}
+.stat.weak .sig b.on{background:#e0b84f}.stat.weak{color:#e0b84f}
 main{flex:1;display:flex;align-items:stretch;justify-content:space-between;gap:12px;padding:6px 16px 16px;min-height:0}
 .slider{position:relative;width:104px;border-radius:52px;background:#1b1f24;border:2px solid #2c333c}
 .slider::before{content:"";position:absolute;left:14px;right:14px;top:50%;border-top:2px dashed #343b45}
@@ -43,6 +57,10 @@ main{flex:1;display:flex;align-items:stretch;justify-content:space-between;gap:1
 <body>
 <header>
   <button id="bt"><i></i><span id="btt">Kết nối xe</span></button>
+  <div class="stats">
+    <span class="stat" id="batS" title="Pin"><span class="bat"><i id="batI"></i></span><span id="batT">--</span></span>
+    <span class="stat" id="sigS" title="Sóng Bluetooth"><span class="sig"><b></b><b></b><b></b><b></b></span><span id="sigT">--</span></span>
+  </div>
   <button id="fs" title="Toàn màn hình">⛶</button>
 </header>
 <main>
@@ -66,7 +84,7 @@ const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 // ---- Bluetooth LE (Web Bluetooth): UUID khớp firmware/xe_xich/config.h ----
 const SVC='6e1a0001-7c3b-4f1e-9b8a-5a1d2c3e4f60', CMD='6e1a0002-7c3b-4f1e-9b8a-5a1d2c3e4f60', TEL='6e1a0003-7c3b-4f1e-9b8a-5a1d2c3e4f60';
 let dev=null, cmdChr=null, busy=false, wantConn=false;
-const enc=new TextEncoder();
+const enc=new TextEncoder(), dec=new TextDecoder();
 const st=(t,c)=>{$('#btt').textContent=t;$('#bt').className=c||''};
 const ready=()=>cmdChr&&dev&&dev.gatt.connected;
 async function send(text){
@@ -80,9 +98,41 @@ async function attach(){
   const srv=await dev.gatt.connect();
   const svc=await srv.getPrimaryService(SVC);
   cmdChr=await svc.getCharacteristic(CMD);
-  try{ const tel=await svc.getCharacteristic(TEL); await tel.startNotifications(); }catch(e){}
+  try{ const tel=await svc.getCharacteristic(TEL); tel.addEventListener('characteristicvaluechanged',e=>onTel(dec.decode(e.target.value))); await tel.startNotifications(); }catch(e){}
   st(dev.name||'Đã kết nối','on'); buzz(40);
 }
+// ---- Thông số từ xe: "t <ms> <dutyL> <dutyR> <pin_mV> <rssi>" mỗi giây ----
+let lastTel=0;
+// % pin 2S Li-ion theo điện áp mỗi cell (đường xả gần đúng, không tải)
+const CELL=[[3.0,0],[3.3,5],[3.5,15],[3.6,25],[3.7,40],[3.8,55],[3.9,70],[4.0,82],[4.1,92],[4.2,100]];
+function batPct(mv){
+  const v=mv/2000; if(v<=CELL[0][0]) return 0; if(v>=4.2) return 100;
+  for(let i=1;i<CELL.length;i++) if(v<=CELL[i][0]){const [a,pa]=CELL[i-1],[b,pb]=CELL[i];return Math.round(pa+(v-a)/(b-a)*(pb-pa))}
+}
+function onTel(t){
+  const p=t.trim().split(/\s+/); if(p[0]!=='t') return;
+  lastTel=Date.now();
+  const mv=+p[4]||0, rssi=+p[5]||0;
+  const bs=$('#batS');
+  if(mv>0){
+    const pc=batPct(mv);
+    $('#batT').textContent=`${pc}% ${(mv/1000).toFixed(1)}V`;
+    $('#batI').style.width=`calc(${pc}% - 2px)`;
+    bs.className='stat live'+(mv<6400?' crit':mv<6800?' low':'');
+    bs.title=mv<6400?'Pin cạn — xe giới hạn tốc độ 50%':mv<6800?'Pin yếu — nên sạc':'Pin';
+  }else{ $('#batT').textContent='--'; bs.className='stat'; bs.title='Chưa lắp mạch đo pin'; }
+  const ss=$('#sigS');
+  if(rssi<0){
+    const bars=rssi>-60?4:rssi>-70?3:rssi>-80?2:1;
+    ss.querySelectorAll('b').forEach((b,i)=>b.classList.toggle('on',i<bars));
+    $('#sigT').textContent=rssi;
+    ss.className='stat live'+(bars<=1?' weak':'');
+  }
+}
+// Mất notify > 3 s → làm mờ thông số
+setInterval(()=>{ if(Date.now()-lastTel>3000){ $('#batS').classList.remove('live'); $('#sigS').className='stat';
+  $('#sigS').querySelectorAll('b').forEach(b=>b.classList.remove('on')); $('#sigT').textContent='--'; } },1000);
+
 function onDrop(){
   cmdChr=null; L=R=0; buzz([60,60,60]);
   if(wantConn) reconnect(); else st('Kết nối xe','');

@@ -2,7 +2,8 @@
 // Giao diện: ui/index.html (đăng trên GitHub Pages), dùng Web Bluetooth của Chrome Android.
 // Giao thức (text, ghi vào đặc tính CMD):  "d <trai> <phai>"  mỗi giá trị -100..100 (%), ~20 lần/giây
 //                                          "s"                dừng ngay
-// Xe → điện thoại (notify đặc tính TEL) mỗi giây: "t <ms_uptime> <trai_duty> <phai_duty>".
+// Xe → điện thoại (notify đặc tính TEL) mỗi giây: "t <ms_uptime> <trai_duty> <phai_duty> <pin_mV> <rssi_dBm>"
+//   pin_mV = 0 khi chưa lắp mạch đo; rssi = 0 khi chưa đọc được.
 #include <BLE.h>
 #include "config.h"
 
@@ -15,6 +16,18 @@ bool failsafeOn = true;       // true = đang dừng vì không có lệnh
 int lastPctL = 999, lastPctR = 999;
 BLEServer bleServer;
 BLECharacteristic telChr;
+int batMv = 0;        // điện áp pin đã lọc (mV), 0 = chưa có mạch đo
+int8_t rssi = 0;      // sóng BLE của điện thoại đang nối (dBm)
+
+// Đọc pin: trung bình 16 mẫu, lọc trượt để bỏ dao động khi motor kéo
+void readBattery() {
+  uint32_t sum = 0;
+  for (int i = 0; i < 16; i++) sum += analogReadMilliVolts(PIN_BAT);
+  float mv = sum / 16.0f * (BAT_R1 + BAT_R2) / BAT_R2 * BAT_CAL;
+  if (mv < 5500 || mv > 9500) { batMv = 0; return; }   // ngoài dải 2S: chưa lắp mạch chia áp (chân thả nổi đọc ~4.5 V)
+  batMv = batMv ? (int)(batMv * 0.8f + mv * 0.2f) : (int)mv;
+}
+bool batCritical() { return batMv && batMv < BAT_CRIT_MV; }
 
 // Log ra Serial (115200): mốc thời gian + nội dung. Xem bằng `make monitor`.
 // Log gọn: chỉ in sự kiện (kết nối, ngắt, dừng, lỗi) và lệnh lái đã lọc; nhịp tim chỉ khi im lặng lâu.
@@ -60,6 +73,10 @@ void handleCmd(const String &cmd) {
   if (cmd.length() >= 1 && cmd[0] == 's') { LOG("DỪNG  (nút)"); stopAll(); return; }
   int l, r;
   if (sscanf(cmd.c_str(), "d %d %d", &l, &r) == 2) {
+    if (batCritical()) {               // pin cạn: giới hạn tốc độ
+      l = constrain(l, -BAT_CRIT_MAXPCT, BAT_CRIT_MAXPCT);
+      r = constrain(r, -BAT_CRIT_MAXPCT, BAT_CRIT_MAXPCT);
+    }
     left.target = pctToDuty(l);
     right.target = pctToDuty(r);
     static uint32_t lastDriveLog = 0;
@@ -118,6 +135,9 @@ void setup() {
   setupMotor(left);
   setupMotor(right);
 
+  analogSetPinAttenuation(PIN_BAT, ADC_11db);   // đọc được tới ~2.5 V
+  readBattery();
+  if (batMv) LOG("PIN  %.2f V", batMv / 1000.0); else LOG("PIN  chưa lắp mạch đo (GPIO%d)", PIN_BAT);
   setupBle();
 }
 
@@ -138,14 +158,20 @@ void loop() {
   if (now - lastTel >= 1000) {
     lastTel = now;
     size_t nConn = bleServer ? bleServer.getConnectedCount() : 0;
+    readBattery();
+    static bool lowLogged = false, critLogged = false;
+    if (batMv && batMv < BAT_LOW_MV && !lowLogged)  { lowLogged = true;  LOG("PIN  yếu %.2f V — nên sạc", batMv / 1000.0); }
+    if (batCritical() && !critLogged)               { critLogged = true; LOG("PIN  cạn %.2f V → giới hạn tốc độ %d%%", batMv / 1000.0, BAT_CRIT_MAXPCT); }
+    rssi = 0;
+    if (nConn) { auto cs = bleServer.getConnections(); if (!cs.empty()) rssi = cs[0].getRSSI(); }
     if (nConn && telChr) {
-      char buf[40];
-      snprintf(buf, sizeof buf, "t %lu %d %d", (unsigned long)now, left.current, right.current);
+      char buf[48];
+      snprintf(buf, sizeof buf, "t %lu %d %d %d %d", (unsigned long)now, left.current, right.current, batMv, rssi);
       telChr.setValue(String(buf));
       telChr.notify();
     }
-    if (now - lastLogMs >= LOG_IDLE_MS) {   // nhịp tim: chỉ khi lâu không có log, chứng tỏ chương trình vẫn chạy
-      LOG("…    vẫn chạy · %s · RAM %lu KB", nConn ? "đã kết nối" : "chờ kết nối", (unsigned long)ESP.getFreeHeap() / 1024);
+    if ((int32_t)(millis() - lastLogMs) >= LOG_IDLE_MS) {   // nhịp tim: chỉ khi lâu không có log, chứng tỏ chương trình vẫn chạy
+      LOG("…    vẫn chạy · %s · pin %.2f V · sóng %d dBm", nConn ? "đã kết nối" : "chờ kết nối", batMv / 1000.0, rssi);
     }
     digitalWrite(PIN_LED, nConn ? LOW : !digitalRead(PIN_LED)); // nháy = chờ kết nối
   }
