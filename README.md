@@ -1,9 +1,9 @@
-# banh-xich-robot-firmware
+# xe-tang-robot-firmware
 
 Firmware + giao diện điện thoại cho xe xích robot.
 **Thiết kế 3D (khung, xích, vị trí lắp mạch):** repo `forma-designs`, thư mục
-[`products/banh-xich-robot`](https://github.com/devmindtan/forma-designs/tree/main/products/banh-xich-robot)
-— bản thiết kế tương ứng: **nháp v0.7**.
+[`products/xe-tang-robot`](https://github.com/devmindtan/forma-designs/tree/main/products/xe-tang-robot)
+— bản thiết kế tương ứng: **v1.0.0**.
 
 ## Phần cứng
 ESP32-C3 Super Mini · L298N · 2 motor TT vàng 1:48 · hộp pin 2 × 18650 (7.4 V).

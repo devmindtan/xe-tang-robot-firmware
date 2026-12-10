@@ -1,4 +1,4 @@
-// Cấu hình phần cứng — xe xích robot (thiết kế 3D: forma-designs/products/banh-xich-robot)
+// Cấu hình phần cứng — xe xích robot (thiết kế 3D: forma-designs/products/xe-tang-robot)
 // Bo: ESP32-C3 Super Mini · Driver: L298N · 2 motor TT vàng 1:48 · Pin 2×18650 (7.4 V)
 #pragma once
 
