@@ -6,6 +6,7 @@
 #define WIFI_SSID      "XeXich-Robot"
 #define WIFI_PASS      "xexich123"      // ≥ 8 ký tự; đổi trước khi dùng
 #define WIFI_CHANNEL   6
+#define WIFI_TX_POWER  WIFI_POWER_8_5dBm   // thử WIFI_POWER_11dBm nếu muốn xa hơn
 
 // ---- Chân L298N ----
 // Tránh chân strapping GPIO2/8/9 và GPIO20/21 (UART), GPIO18/19 (USB).

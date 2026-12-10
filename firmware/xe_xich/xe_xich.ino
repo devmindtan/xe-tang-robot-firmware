@@ -101,7 +101,10 @@ void setup() {
   WiFi.mode(WIFI_AP);
   WiFi.softAP(WIFI_SSID, WIFI_PASS, WIFI_CHANNEL);
   WiFi.setSleep(false);            // giảm trễ điều khiển
-  LOG("WIFI phát mạng \"%s\" kênh %d · mở http://%s", WIFI_SSID, WIFI_CHANNEL, WiFi.softAPIP().toString().c_str());
+  // ESP32-C3 Super Mini: ăng-ten trên bo kém, phát công suất mặc định (~20 dBm) thì sóng méo, điện thoại
+  // không thấy mạng. Hạ xuống 8.5 dBm là cách sửa phổ biến; vẫn đủ xa cho xe chạy quanh nhà.
+  WiFi.setTxPower(WIFI_TX_POWER);
+  LOG("WIFI phát mạng \"%s\" kênh %d, công suất %.1f dBm · mở http://%s", WIFI_SSID, WIFI_CHANNEL, WiFi.getTxPower() / 4.0, WiFi.softAPIP().toString().c_str());
   WiFi.onEvent([](WiFiEvent_t e, WiFiEventInfo_t info) {
     const uint8_t *m = info.wifi_ap_staconnected.mac;
     LOG("WIFI điện thoại vào mạng  %02X:%02X:%02X:%02X:%02X:%02X", m[0], m[1], m[2], m[3], m[4], m[5]);
