@@ -24,31 +24,34 @@ Tránh GPIO2/8/9 (chân strapping), 18/19 (USB), 20/21 (UART).
 
 ## Nạp code
 ```sh
-make setup     # lần đầu: core esp32 + thư viện WebSockets
-make upload    # sinh ui_html.h, biên dịch, nạp (PORT=/dev/ttyACM0)
+make setup     # lần đầu: core esp32 (≥ 4.0, có sẵn thư viện BLE)
+make upload    # biên dịch, nạp (PORT=/dev/ttyACM0)
 make monitor   # xem log mạch (115200): khởi động, Wi-Fi, web, lệnh lái, an toàn, nhịp 5 s
 make preview   # xem trước giao diện không cần xe: http://localhost:8000
 ```
 Nạp lần đầu không nhận cổng: giữ BOOT, nhấn RESET, thả BOOT.
 Linux cần quyền cổng serial: `sudo usermod -aG dialout $USER` rồi đăng nhập lại.
 
-## Điều khiển
-1. Điện thoại vào Wi-Fi **XeXich-Robot** (mật khẩu trong `config.h`).
-2. Mở `http://192.168.4.1` — không cần cài app.
-3. Bấm **⛶ Toàn màn hình**, xoay ngang (Android tự khoá ngang; iPhone: Chia sẻ → *Thêm vào MH chính* để mở không thanh địa chỉ).
-4. **Cần rời 2 bên:** ngón cái trái lái xích trái, ngón cái phải lái xích phải (đa điểm chạm). Thả tay → bên đó về 0.
-5. **Bù lệch** (−20..+20 %): motor TT không có encoder nên 2 bên quay không đều. Đẩy 2 cần bằng nhau; xe lệch
-   sang trái → kéo bù lệch về **+** (giảm xích phải), lệch phải → **−**. Lưu lại trên điện thoại; bấm đúp để về 0.
-6. **Liên kết 2 bên:** một cần điều khiển cả hai xích (đi thẳng bằng 1 tay, vẫn có bù lệch). Nút DỪNG, giới hạn tốc độ.
+## Điều khiển (Bluetooth LE)
+Điện thoại giữ Wi-Fi/4G bình thường; xe nói chuyện qua Bluetooth.
+1. Bật Bluetooth + Vị trí (Android cần Vị trí để quét BLE).
+2. Mở **https://devmindtan.github.io/xe-tang-robot-firmware/** bằng **Chrome Android**
+   (iPhone: Safari không có Web Bluetooth — dùng app *Bluefy*). Nên *Thêm vào màn hình chính*.
+3. Bấm **🔗 Kết nối xe** → chọn **XeXich-Robot** trong danh sách. Không cần ghép đôi trong Cài đặt.
+   Mất sóng thì trang tự kết nối lại; lần sau mở trang, Chrome tự nối với xe đã cho phép.
+4. Bấm **⛶ Toàn màn hình**, xoay ngang.
+5. **Cần rời 2 bên:** ngón cái trái lái xích trái, ngón cái phải lái xích phải (đa điểm chạm). Thả tay → bên đó về 0.
+6. **Bù lệch** (−20..+20 %): motor TT không có encoder nên 2 bên quay không đều. Đẩy 2 cần bằng nhau; xe lệch
+   sang trái → kéo bù lệch về **+** (giảm xích phải), lệch phải → **−**. Lưu trên điện thoại; bấm đúp để về 0.
+7. **Liên kết 2 bên:** một cần điều khiển cả hai xích. Nút DỪNG, giới hạn tốc độ.
 
-An toàn: mất lệnh 500 ms (rớt Wi-Fi, khoá màn hình) → xe tự dừng; tăng/giảm tốc mềm, đổi chiều qua 0.
+An toàn: mất lệnh 500 ms (mất Bluetooth, khoá màn hình) → xe tự dừng; tăng/giảm tốc mềm, đổi chiều qua 0.
 
 ## Cấu trúc
-- `firmware/xe_xich/` — sketch Arduino (`config.h` chân/thông số, `ui_html.h` tự sinh)
-- `ui/index.html` — giao diện điện thoại (sửa ở đây, rồi `make ui`)
-- `tools/embed_ui.py` — nhúng HTML vào firmware
+- `firmware/xe_xich/` — sketch Arduino (`config.h` chân, UUID BLE, thông số)
+- `ui/index.html` — giao diện điện thoại; push lên `main` là GitHub Actions tự đăng lên Pages
 
-Giao thức WebSocket cổng 81: `d <trái> <phải>` (−100..100, 20 lần/s), `s` = dừng; xe gửi `t <ms> <số_client>` mỗi giây.
+Giao thức BLE: ghi `d <trái> <phải>` (−100..100, 20 lần/s) hoặc `s` (dừng) vào đặc tính CMD; xe notify `t <ms> <duty_trái> <duty_phải>` mỗi giây qua TEL (UUID trong `config.h`).
 
 ## Cần chỉnh khi thử thật
 - `PWM_MIN` (mặc định 90/255): duty nhỏ nhất xe bắt đầu bò với xích.

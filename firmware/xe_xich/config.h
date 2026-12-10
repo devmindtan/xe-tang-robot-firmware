@@ -2,11 +2,13 @@
 // Bo: ESP32-C3 Super Mini · Driver: L298N · 2 motor TT vàng 1:48 · Pin 2×18650 (7.4 V)
 #pragma once
 
-// ---- Wi-Fi: xe tự phát mạng (Access Point), điện thoại vào http://192.168.4.1 ----
-#define WIFI_SSID      "XeXich-Robot"
-#define WIFI_PASS      "xexich123"      // ≥ 8 ký tự; đổi trước khi dùng
-#define WIFI_CHANNEL   6
-#define WIFI_TX_POWER  WIFI_POWER_8_5dBm   // thử WIFI_POWER_11dBm nếu muốn xa hơn
+// ---- Bluetooth LE: điện thoại mở giao diện web (GitHub Pages, https) rồi bấm "Kết nối xe" ----
+// Wi-Fi của điện thoại để trống cho mạng nhà / 4G. UUID phải khớp với ui/index.html.
+#define BLE_NAME      "XeXich-Robot"
+#define BLE_SVC_UUID  "6e1a0001-7c3b-4f1e-9b8a-5a1d2c3e4f60"
+#define BLE_CMD_UUID  "6e1a0002-7c3b-4f1e-9b8a-5a1d2c3e4f60"   // điện thoại → xe (ghi)
+#define BLE_TEL_UUID  "6e1a0003-7c3b-4f1e-9b8a-5a1d2c3e4f60"   // xe → điện thoại (notify)
+#define BLE_TX_DBM    6     // công suất phát BLE (dBm); hạ xuống nếu bo Super Mini bị lỗi sóng như Wi-Fi
 
 // ---- Chân L298N ----
 // Tránh chân strapping GPIO2/8/9 và GPIO20/21 (UART), GPIO18/19 (USB).

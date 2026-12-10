@@ -1,23 +1,20 @@
-// Firmware xe xích robot — ESP32-C3 + L298N, điều khiển bằng trình duyệt điện thoại qua WebSocket.
-// Giao thức (text, điện thoại → xe):  "d <trai> <phai>"  mỗi giá trị -100..100 (%), gửi ~20 lần/giây
-//                                      "s"                dừng ngay
-// Xe → điện thoại: "t <ms_uptime> <so_client>" mỗi giây (telemetry, dùng để hiện trạng thái kết nối).
-#include <WiFi.h>
-#include <WebServer.h>
-#include <WebSocketsServer.h>
+// Firmware xe xích robot — ESP32-C3 + L298N, điều khiển bằng điện thoại qua Bluetooth LE.
+// Giao diện: ui/index.html (đăng trên GitHub Pages), dùng Web Bluetooth của Chrome Android.
+// Giao thức (text, ghi vào đặc tính CMD):  "d <trai> <phai>"  mỗi giá trị -100..100 (%), ~20 lần/giây
+//                                          "s"                dừng ngay
+// Xe → điện thoại (notify đặc tính TEL) mỗi giây: "t <ms_uptime> <trai_duty> <phai_duty>".
+#include <BLE.h>
 #include "config.h"
-#include "ui_html.h"   // sinh bởi tools/embed_ui.py từ ui/index.html
-
-WebServer http(80);
-WebSocketsServer ws(81);
 
 struct Motor { uint8_t en, a, b; bool inv; int target; int current; };
 Motor left  = {PIN_ENA, PIN_IN1, PIN_IN2, INVERT_LEFT,  0, 0};
 Motor right = {PIN_ENB, PIN_IN3, PIN_IN4, INVERT_RIGHT, 0, 0};
 
-uint32_t lastCmdMs = 0;
+volatile uint32_t lastCmdMs = 0;
 bool failsafeOn = true;       // true = đang dừng vì không có lệnh
 int lastPctL = 999, lastPctR = 999;
+BLEServer bleServer;
+BLECharacteristic telChr;
 
 // Log ra Serial (115200): mốc thời gian + nội dung. Xem bằng `make monitor`.
 #define LOG(fmt, ...) Serial.printf("[%7.2f] " fmt "\n", millis() / 1000.0, ##__VA_ARGS__)
@@ -52,33 +49,49 @@ void rampMotor(Motor &m) {
 
 void stopAll() { left.target = right.target = 0; lastPctL = lastPctR = 0; }
 
-void onWs(uint8_t num, WStype_t type, uint8_t *payload, size_t len) {
-  switch (type) {
-    case WStype_CONNECTED: {
-      IPAddress ip = ws.remoteIP(num);
-      LOG("WEB  #%u kết nối từ %s (tổng %u)", num, ip.toString().c_str(), ws.connectedClients());
-      break;
+void handleCmd(const String &cmd) {
+  lastCmdMs = millis();
+  if (failsafeOn) { failsafeOn = false; LOG("LỆNH nhận lại tín hiệu điều khiển"); }
+  if (cmd.length() >= 1 && cmd[0] == 's') { LOG("NÚT  DỪNG"); stopAll(); return; }
+  int l, r;
+  if (sscanf(cmd.c_str(), "d %d %d", &l, &r) == 2) {
+    left.target = pctToDuty(l);
+    right.target = pctToDuty(r);
+    // Chỉ in khi giá trị đổi ≥ 5% (hoặc về 0) để log không bị tràn 20 dòng/giây
+    if (abs(l - lastPctL) >= 5 || abs(r - lastPctR) >= 5 || ((l == 0) != (lastPctL == 0)) || ((r == 0) != (lastPctR == 0))) {
+      LOG("LÁI  trái %4d%%  phải %4d%%  → duty %4d / %4d", l, r, left.target, right.target);
+      lastPctL = l; lastPctR = r;
     }
-    case WStype_DISCONNECTED:
-      LOG("WEB  #%u ngắt kết nối → dừng xe", num); stopAll(); break;
-    case WStype_TEXT: {
-      lastCmdMs = millis();
-      if (failsafeOn) { failsafeOn = false; LOG("LỆNH nhận lại tín hiệu điều khiển"); }
-      if (len >= 1 && payload[0] == 's') { LOG("NÚT  DỪNG"); stopAll(); break; }
-      int l, r;
-      if (sscanf((const char *)payload, "d %d %d", &l, &r) == 2) {
-        left.target = pctToDuty(l);
-        right.target = pctToDuty(r);
-        // Chỉ in khi giá trị đổi ≥ 5% (hoặc về 0) để log không bị tràn 20 dòng/giây
-        if (abs(l - lastPctL) >= 5 || abs(r - lastPctR) >= 5 || ((l == 0) != (lastPctL == 0)) || ((r == 0) != (lastPctR == 0))) {
-          LOG("LÁI  trái %4d%%  phải %4d%%  → duty %4d / %4d", l, r, left.target, right.target);
-          lastPctL = l; lastPctR = r;
-        }
-      }
-      break;
-    }
-    default: break;
   }
+}
+
+void setupBle() {
+  BTStatus st = BLE.begin(BLE_NAME);
+  if (!st) { LOG("LỖI  khởi động BLE: %s", st.toString()); return; }
+  BLE.setPower(BLE_TX_DBM);
+  bleServer = BLE.createServer();
+  bleServer.onConnect([](BLEServer srv, const BLEConnInfo &c) {
+    LOG("BLE  điện thoại kết nối %s (MTU %d)", c.getAddress().toString().c_str(), c.getMTU());
+  });
+  bleServer.onDisconnect([](BLEServer srv, const BLEConnInfo &c, uint8_t reason) {
+    LOG("BLE  ngắt kết nối (mã 0x%02X) → dừng xe, phát lại tín hiệu", reason);
+    stopAll();
+    srv.startAdvertising();
+  });
+  BLEService svc = bleServer.createService(BLEUUID(BLE_SVC_UUID));
+  BLECharacteristic cmd = svc.createCharacteristic(BLEUUID(BLE_CMD_UUID),
+      BLEProperty::Write | BLEProperty::WriteNR, BLEPermission::WriteOpen);
+  cmd.onWrite([](BLECharacteristic c, const BLEConnInfo &conn) { handleCmd(c.getStringValue()); });
+  telChr = svc.createCharacteristic(BLEUUID(BLE_TEL_UUID),
+      BLEProperty::Read | BLEProperty::Notify, BLEPermission::ReadWriteOpen);
+  telChr.setValue("t 0 0 0");
+  st = bleServer.start();
+  if (!st) { LOG("LỖI  khởi động GATT: %s", st.toString()); return; }
+  BLEAdvertising adv = BLE.getAdvertising();
+  adv.addServiceUUID(BLEUUID(BLE_SVC_UUID));
+  st = adv.start();
+  if (!st) { LOG("LỖI  phát tín hiệu BLE: %s", st.toString()); return; }
+  LOG("BLE  đang phát tên \"%s\", công suất %d dBm — chờ điện thoại kết nối", BLE_NAME, BLE_TX_DBM);
 }
 
 void setupMotor(const Motor &m) {
@@ -98,34 +111,11 @@ void setup() {
   setupMotor(left);
   setupMotor(right);
 
-  WiFi.mode(WIFI_AP);
-  WiFi.softAP(WIFI_SSID, WIFI_PASS, WIFI_CHANNEL);
-  WiFi.setSleep(false);            // giảm trễ điều khiển
-  // ESP32-C3 Super Mini: ăng-ten trên bo kém, phát công suất mặc định (~20 dBm) thì sóng méo, điện thoại
-  // không thấy mạng. Hạ xuống 8.5 dBm là cách sửa phổ biến; vẫn đủ xa cho xe chạy quanh nhà.
-  WiFi.setTxPower(WIFI_TX_POWER);
-  LOG("WIFI phát mạng \"%s\" kênh %d, công suất %.1f dBm · mở http://%s", WIFI_SSID, WIFI_CHANNEL, WiFi.getTxPower() / 4.0, WiFi.softAPIP().toString().c_str());
-  WiFi.onEvent([](WiFiEvent_t e, WiFiEventInfo_t info) {
-    const uint8_t *m = info.wifi_ap_staconnected.mac;
-    LOG("WIFI điện thoại vào mạng  %02X:%02X:%02X:%02X:%02X:%02X", m[0], m[1], m[2], m[3], m[4], m[5]);
-  }, ARDUINO_EVENT_WIFI_AP_STACONNECTED);
-  WiFi.onEvent([](WiFiEvent_t e, WiFiEventInfo_t info) {
-    const uint8_t *m = info.wifi_ap_stadisconnected.mac;
-    LOG("WIFI điện thoại rời mạng  %02X:%02X:%02X:%02X:%02X:%02X", m[0], m[1], m[2], m[3], m[4], m[5]);
-  }, ARDUINO_EVENT_WIFI_AP_STADISCONNECTED);
-
-  http.on("/", []() { LOG("HTTP gửi giao diện cho %s", http.client().remoteIP().toString().c_str()); http.send_P(200, "text/html", UI_HTML); });
-  http.onNotFound([]() { http.sendHeader("Location", "/"); http.send(302); });
-  http.begin();
-  ws.begin();
-  ws.onEvent(onWs);
-  LOG("SẴN SÀNG · web cổng 80, websocket cổng 81");
+  setupBle();
+  LOG("SẴN SÀNG");
 }
 
 void loop() {
-  http.handleClient();
-  ws.loop();
-
   uint32_t now = millis();
   if (now - lastCmdMs > FAILSAFE_MS && !failsafeOn) {
     failsafeOn = true;
@@ -139,15 +129,19 @@ void loop() {
   static uint32_t lastTel = 0;
   if (now - lastTel >= 1000) {
     lastTel = now;
-    char buf[32];
-    snprintf(buf, sizeof buf, "t %lu %u", (unsigned long)now, ws.connectedClients());
-    ws.broadcastTXT(buf);
+    size_t nConn = bleServer ? bleServer.getConnectedCount() : 0;
+    if (nConn && telChr) {
+      char buf[40];
+      snprintf(buf, sizeof buf, "t %lu %d %d", (unsigned long)now, left.current, right.current);
+      telChr.setValue(String(buf));
+      telChr.notify();
+    }
     static uint32_t lastHb = 0;
     if (now - lastHb >= 5000) {   // nhịp tim 5 giây/lần: chứng tỏ chương trình vẫn chạy
       lastHb = now;
-      LOG("NHỊP wifi %d máy · web %u · motor trái %d phải %d · RAM trống %lu B",
-          WiFi.softAPgetStationNum(), ws.connectedClients(), left.current, right.current, (unsigned long)ESP.getFreeHeap());
+      LOG("NHỊP BLE %u máy · motor trái %d phải %d · RAM trống %lu B",
+          (unsigned)nConn, left.current, right.current, (unsigned long)ESP.getFreeHeap());
     }
-    digitalWrite(PIN_LED, ws.connectedClients() ? LOW : !digitalRead(PIN_LED)); // nháy = chờ kết nối
+    digitalWrite(PIN_LED, nConn ? LOW : !digitalRead(PIN_LED)); // nháy = chờ kết nối
   }
 }
