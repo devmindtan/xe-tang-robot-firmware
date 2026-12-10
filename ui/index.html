@@ -177,5 +177,7 @@ $('#fs').onclick=async()=>{
 
 document.addEventListener('visibilitychange',()=>{if(document.hidden){L=R=0}});
 document.addEventListener('contextmenu',e=>e.preventDefault());
+// Luôn mở bản mới nhất (xem sw.js)
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body></html>
