@@ -43,7 +43,7 @@ Linux cần quyền cổng serial: `sudo usermod -aG dialout $USER` rồi đăng
 5. **Cần rời 2 bên:** ngón cái trái lái xích trái, ngón cái phải lái xích phải (đa điểm chạm). Thả tay → bên đó về 0.
 6. **Bù lệch** (−20..+20 %): motor TT không có encoder nên 2 bên quay không đều. Đẩy 2 cần bằng nhau; xe lệch
    sang trái → kéo bù lệch về **+** (giảm xích phải), lệch phải → **−**. Lưu trên điện thoại; bấm đúp để về 0.
-7. **Liên kết 2 bên:** một cần điều khiển cả hai xích. Nút DỪNG, giới hạn tốc độ.
+7. Nút **DỪNG** to ở giữa, thanh giới hạn tốc độ. Nút kết nối ở góc trái kiêm đèn trạng thái (đỏ: chưa nối, vàng nháy: đang nối, xanh: đã nối; bấm khi đang nối để ngắt).
 
 An toàn: mất lệnh 500 ms (mất Bluetooth, khoá màn hình) → xe tự dừng; tăng/giảm tốc mềm, đổi chiều qua 0.
 
