@@ -123,7 +123,9 @@ void setup() {
 
 void loop() {
   uint32_t now = millis();
-  if (now - lastCmdMs > FAILSAFE_MS && !failsafeOn) {
+  // Ép kiểu có dấu: lệnh BLE có thể đến (task khác) ngay sau khi đọc `now` → lastCmdMs > now;
+  // trừ không dấu sẽ ra số khổng lồ và dừng xe nhầm.
+  if ((int32_t)(now - lastCmdMs) > FAILSAFE_MS && !failsafeOn) {
     failsafeOn = true;
     if (bleServer && bleServer.getConnectedCount()) LOG("DỪNG  (mất lệnh > %d ms)", FAILSAFE_MS);
     stopAll();
