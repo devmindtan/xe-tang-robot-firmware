@@ -9,6 +9,8 @@ Firmware + giao diện điện thoại cho xe xích robot.
 ESP32-C3 Super Mini · L298N · 2 motor TT vàng 1:48 · hộp pin 2 × 18650 (7.4 V).
 
 ## Đấu dây
+Sơ đồ đầy đủ + checklist: [`docs/so-do-mach.md`](docs/so-do-mach.md).
+
 | L298N | ESP32-C3 | Ghi chú |
 |---|---|---|
 | ENA | GPIO3 | **bỏ jumper ENA** — PWM motor trái |

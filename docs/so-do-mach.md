@@ -1,0 +1,54 @@
+# Sơ đồ mạch xe tăng robot
+
+ESP32-C3 → L298N → 2 motor TT, nguồn pin 2 × 18650 (7.4 V). Chân khớp `firmware/xe_xich/config.h`.
+Bản có thể bình luận: [Claude Docs](https://claude.ai/artifact/UhfWoz25ME68Hj8yA9zwDt).
+
+![Sơ đồ đấu dây](so-do-mach.svg)
+
+## Linh kiện
+| Linh kiện | SL | Vai trò |
+|---|---|---|
+| ESP32-C3 Super Mini | 1 | Bluetooth, PWM điều tốc, đo pin |
+| Mạch L298N | 1 | Cầu H kép: đảo chiều + cấp dòng 2 motor; ổn áp 5 V trên bo |
+| Motor TT vàng 1:48 | 2 | Kéo xích trái / phải |
+| Pin 18650 + hộp 2 cell nối tiếp | 2 | 7.4 V danh định (6.0–8.4 V) |
+| Công tắc gạt | 1 | Ngắt dây dương pin |
+| Điện trở 100 kΩ + 33 kΩ | 1 + 1 | Chia áp đo pin vào GPIO1 (tuỳ chọn) |
+| Tụ 100–470 µF 10 V | 1 | Lọc 5 V cho ESP32 (khuyên dùng) |
+
+## Bảng đấu dây
+| ESP32-C3 | L298N / đích | Chức năng |
+|---|---|---|
+| GPIO3 | ENA | PWM tốc độ motor trái |
+| GPIO4 | IN1 | Chiều motor trái |
+| GPIO5 | IN2 | Chiều motor trái |
+| GPIO6 | IN3 | Chiều motor phải |
+| GPIO7 | IN4 | Chiều motor phải |
+| GPIO10 | ENB | PWM tốc độ motor phải |
+| 5V | +5V | Nhận 5 V từ ổn áp L298N |
+| GND | GND | Mass chung (bắt buộc) |
+| GPIO1 | giữa R1 100k và R2 33k | Đo điện áp pin (tuỳ chọn) |
+| — | OUT1 / OUT2 → motor trái | |
+| — | OUT3 / OUT4 → motor phải | |
+| — | +12V ← pin (+) qua công tắc | Nguồn 7.4 V |
+
+## Nguồn điện
+1. Pin (+) → công tắc → **+12V** L298N; pin (−) → **GND** L298N.
+2. **Giữ jumper 5V-EN**: cọc +5V của L298N thành ngõ ra 5 V.
+3. +5V L298N → 5V ESP32; GND L298N → GND ESP32.
+4. Tụ 100–470 µF sát chân 5V–GND của ESP32 (chân dài vào 5V): đỡ sụt áp khi motor khởi động.
+5. Đo pin: pin (+) sau công tắc → 100 kΩ → GPIO1 → 33 kΩ → GND (8.4 V → 2.08 V ở GPIO1).
+
+L298N sụt ~2 V: motor nhận ~5.4 V, đủ cho motor TT (3–6 V).
+**Khi nạp code qua USB:** rút dây +5V giữa L298N và ESP32, hoặc tắt công tắc pin.
+
+## Kiểm tra trước khi cấp điện
+- [ ] + pin và GND không chạm nhau (đồng hồ không kêu).
+- [ ] Đã **bỏ 2 jumper ENA/ENB** (không thì motor luôn chạy hết tốc).
+- [ ] Jumper 5V-EN **vẫn cắm**.
+- [ ] Không dùng GPIO2/8/9, 18/19, 20/21.
+- [ ] Lần đầu bật: kê xe cao, xích không chạm đất; log hiện `BLE sẵn sàng`.
+- [ ] Kéo cần trái lên → xích trái chạy tới; ngược thì đặt `INVERT_LEFT true` (bên phải `INVERT_RIGHT`) hoặc đảo 2 dây motor.
+
+Không xả pin dưới 6.0 V (3.0 V/cell). Khi đã lắp mạch đo pin, xe tự giới hạn tốc độ dưới 6.4 V.
+Vị trí lắp mạch trên thân xe: repo `forma-designs`, `products/xe-tang-robot`.
