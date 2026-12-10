@@ -1,0 +1,33 @@
+// Cấu hình phần cứng — xe xích robot (thiết kế 3D: forma-designs/products/banh-xich-robot)
+// Bo: ESP32-C3 Super Mini · Driver: L298N · 2 motor TT vàng 1:48 · Pin 2×18650 (7.4 V)
+#pragma once
+
+// ---- Wi-Fi: xe tự phát mạng (Access Point), điện thoại vào http://192.168.4.1 ----
+#define WIFI_SSID      "XeXich-Robot"
+#define WIFI_PASS      "xexich123"      // ≥ 8 ký tự; đổi trước khi dùng
+#define WIFI_CHANNEL   6
+
+// ---- Chân L298N ----
+// Tránh chân strapping GPIO2/8/9 và GPIO20/21 (UART), GPIO18/19 (USB).
+// Bỏ jumper ENA/ENB trên L298N để PWM điều tốc.
+#define PIN_ENA  3   // PWM motor trái
+#define PIN_IN1  4
+#define PIN_IN2  5
+#define PIN_IN3  6
+#define PIN_IN4  7
+#define PIN_ENB  10  // PWM motor phải
+
+#define PIN_LED  8   // LED xanh trên bo (mức thấp = sáng)
+
+// Đảo chiều nếu motor quay ngược khi lắp
+#define INVERT_LEFT   false
+#define INVERT_RIGHT  false
+
+// ---- PWM ----
+#define PWM_FREQ   1000   // Hz — L298N chạy tốt ở 1–2 kHz
+#define PWM_BITS   8      // duty 0..255
+#define PWM_MIN    90     // duty nhỏ nhất làm motor TT nhúc nhích dưới tải xích (chỉnh sau khi thử)
+
+// ---- An toàn ----
+#define FAILSAFE_MS   500   // mất lệnh quá thời gian này → dừng
+#define RAMP_STEP     12    // thay đổi duty tối đa mỗi chu kỳ 10 ms (khởi động mềm, đỡ sụt áp)
