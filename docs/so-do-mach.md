@@ -1,7 +1,7 @@
 # Sơ đồ mạch xe tăng robot
 
 ESP32-C3 → L298N → 2 motor TT, nguồn pin 2 × 18650 (7.4 V). Chân khớp `firmware/xe_xich/config.h`.
-Bản có thể bình luận: [Claude Docs](https://claude.ai/artifact/UhfWoz25ME68Hj8yA9zwDt).
+
 
 ![Sơ đồ đấu dây](so-do-mach.svg)
 

@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 550" font-family="system-ui, sans-serif">
-<rect width="760" height="550" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 590" font-family="system-ui, sans-serif">
+<rect width="760" height="590" fill="#ffffff"/>
 <text x="24" y="30" font-size="15" text-anchor="start" font-weight="600" fill="#1f2328">ESP32-C3 điều khiển L298N bằng 6 dây; pin 7.4 V nuôi cả xe qua L298N</text>
 <text x="24" y="50" font-size="11.5" text-anchor="start" font-weight="400" fill="#59636e">Dây tín hiệu nối thẳng cùng hàng; mọi GND nối chung</text>
-<rect x="24" y="80" width="190" height="350" rx="8" fill="none" stroke="#8c959f" stroke-width="1.25"/>
+<rect x="24" y="80" width="190" height="390" rx="8" fill="none" stroke="#8c959f" stroke-width="1.25"/>
 <text x="119" y="104" font-size="15" text-anchor="middle" font-weight="600" fill="#1f2328">ESP32-C3</text>
 <text x="119" y="121" font-size="11.5" text-anchor="middle" font-weight="400" fill="#59636e">Super Mini</text>
 <text x="204" y="144" font-size="13" text-anchor="end" font-weight="400" fill="#1f2328">GPIO3</text>
@@ -13,7 +13,7 @@
 <text x="204" y="294" font-size="13" text-anchor="end" font-weight="400" fill="#1f2328">GPIO10</text>
 <text x="204" y="354" font-size="13" text-anchor="end" font-weight="400" fill="#1f2328">5V</text>
 <text x="204" y="384" font-size="13" text-anchor="end" font-weight="400" fill="#1f2328">GND</text>
-<text x="204" y="414" font-size="13" text-anchor="end" font-weight="400" fill="#1f2328">GPIO1</text>
+<text x="204" y="454" font-size="13" text-anchor="end" font-weight="400" fill="#1f2328">GPIO1</text>
 <line x1="214" y1="140" x2="340" y2="140" stroke="#2f6fdb" stroke-width="2"/>
 <circle cx="214" cy="140" r="3" fill="#8c959f"/>
 <circle cx="340" cy="140" r="3" fill="#8c959f"/>
@@ -74,42 +74,49 @@
 <path d="M440 330V440" fill="none" stroke="#8c959f" stroke-width="2"/>
 <path d="M440 380H214" fill="none" stroke="#8c959f" stroke-width="2"/>
 <circle cx="440" cy="330" r="3" fill="#8c959f"/>
-<circle cx="440" cy="380" r="3" fill="#8c959f"/>
 <circle cx="214" cy="380" r="3" fill="#8c959f"/>
-<text x="290" y="374" font-size="11.5" text-anchor="middle" font-weight="400" fill="#59636e">GND chung</text>
+<circle cx="440" cy="380" r="4" fill="#8c959f"/>
+<circle cx="300" cy="380" r="4" fill="#8c959f"/>
+<text x="370" y="374" font-size="11.5" text-anchor="middle" font-weight="400" fill="#59636e">GND chung</text>
 <path d="M510 330V375" fill="none" stroke="#d63a3a" stroke-width="2"/>
 <path d="M510 375L526 403" fill="none" stroke="#d63a3a" stroke-width="2"/>
 <path d="M510 410V440" fill="none" stroke="#d63a3a" stroke-width="2"/>
 <circle cx="510" cy="330" r="3" fill="#8c959f"/>
 <circle cx="510" cy="375" r="3" fill="#8c959f"/>
 <circle cx="510" cy="410" r="3" fill="#8c959f"/>
-<text x="534" y="396" font-size="11.5" text-anchor="start" font-weight="400" fill="#59636e">công tắc</text>
+<text x="534" y="392" font-size="11.5" text-anchor="start" font-weight="400" fill="#59636e">công tắc</text>
 <rect x="420" y="440" width="160" height="60" rx="8" fill="none" stroke="#8c959f" stroke-width="1.25"/>
 <text x="510" y="457" font-size="13" text-anchor="middle" font-weight="600" fill="#d63a3a">+</text>
 <text x="440" y="457" font-size="13" text-anchor="middle" font-weight="600" fill="#1f2328">−</text>
 <text x="500" y="478" font-size="13" text-anchor="middle" font-weight="600" fill="#1f2328">Pin 2 × 18650</text>
 <text x="500" y="493" font-size="11.5" text-anchor="middle" font-weight="400" fill="#59636e">7.4 V (6.0–8.4 V)</text>
-<path d="M214 410H250V470" fill="none" stroke="#e8590c" stroke-width="1.25" stroke-dasharray="4 3"/>
-<path d="M250 470H200M140 470H110" fill="none" stroke="#8c959f" stroke-width="1.25"/>
-<path d="M250 470H270M330 470H350" fill="none" stroke="#d63a3a" stroke-width="1.25"/>
-<rect x="140" y="462" width="60" height="16" rx="3" fill="none" stroke="#8c959f" stroke-width="1.25"/>
-<rect x="270" y="462" width="60" height="16" rx="3" fill="none" stroke="#8c959f" stroke-width="1.25"/>
-<circle cx="250" cy="470" r="3" fill="#8c959f"/>
-<text x="170" y="454" font-size="11.5" text-anchor="middle" font-weight="400" fill="#1f2328">R2 33k</text>
-<text x="300" y="454" font-size="11.5" text-anchor="middle" font-weight="400" fill="#1f2328">R1 100k</text>
-<text x="104" y="474" font-size="11.5" text-anchor="end" font-weight="400" fill="#1f2328">GND</text>
-<text x="356" y="474" font-size="11.5" text-anchor="start" font-weight="400" fill="#d63a3a">Pin +</text>
-<text x="230" y="500" font-size="11.5" text-anchor="middle" font-weight="400" fill="#59636e">đo pin · tuỳ chọn</text>
-<line x1="24" y1="530" x2="44" y2="530" stroke="#2f6fdb" stroke-width="2"/>
-<text x="50" y="534" font-size="11.5" text-anchor="start" font-weight="400" fill="#59636e">PWM tốc độ</text>
-<line x1="140" y1="530" x2="160" y2="530" stroke="#e8590c" stroke-width="2"/>
-<text x="166" y="534" font-size="11.5" text-anchor="start" font-weight="400" fill="#59636e">chiều quay</text>
-<line x1="250" y1="530" x2="270" y2="530" stroke="#12a37a" stroke-width="2"/>
-<text x="276" y="534" font-size="11.5" text-anchor="start" font-weight="400" fill="#59636e">ra motor</text>
-<line x1="350" y1="530" x2="370" y2="530" stroke="#d63a3a" stroke-width="2"/>
-<text x="376" y="534" font-size="11.5" text-anchor="start" font-weight="400" fill="#59636e">+ pin</text>
-<line x1="430" y1="530" x2="450" y2="530" stroke="#e0a800" stroke-width="2"/>
-<text x="456" y="534" font-size="11.5" text-anchor="start" font-weight="400" fill="#59636e">5 V</text>
-<line x1="500" y1="530" x2="520" y2="530" stroke="#8c959f" stroke-width="2"/>
-<text x="526" y="534" font-size="11.5" text-anchor="start" font-weight="400" fill="#59636e">GND</text>
+<circle cx="510" cy="425" r="4" fill="#d63a3a"/>
+<path d="M510 425H610V530H300V512" fill="none" stroke="#d63a3a" stroke-width="1.5"/>
+<rect x="290" y="462" width="20" height="50" rx="3" fill="#ffffff" stroke="#8c959f" stroke-width="1.25"/>
+<rect x="290" y="392" width="20" height="46" rx="3" fill="#ffffff" stroke="#8c959f" stroke-width="1.25"/>
+<path d="M300 380V392" fill="none" stroke="#8c959f" stroke-width="1.5"/>
+<path d="M300 438V462" fill="none" stroke="#8250df" stroke-width="1.5"/>
+<path d="M214 450H300" fill="none" stroke="#8250df" stroke-width="2"/>
+<circle cx="214" cy="450" r="3" fill="#8c959f"/>
+<circle cx="300" cy="450" r="4" fill="#8250df"/>
+<text x="282" y="420" font-size="11.5" text-anchor="end" font-weight="400" fill="#1f2328">R2 33k</text>
+<text x="282" y="491" font-size="11.5" text-anchor="end" font-weight="400" fill="#1f2328">R1 100k</text>
+<text x="318" y="448" font-size="11.5" text-anchor="start" font-weight="400" fill="#8250df">≈ 2.1 V (pin đầy)</text>
+<text x="620" y="480" font-size="11.5" text-anchor="start" font-weight="400" fill="#d63a3a">+ pin sau</text>
+<text x="620" y="495" font-size="11.5" text-anchor="start" font-weight="400" fill="#d63a3a">công tắc</text>
+<text x="455" y="548" font-size="11.5" text-anchor="middle" font-weight="400" fill="#59636e">mạch đo pin · tuỳ chọn</text>
+<line x1="24" y1="574" x2="44" y2="574" stroke="#2f6fdb" stroke-width="2"/>
+<text x="50" y="578" font-size="11.5" text-anchor="start" font-weight="400" fill="#59636e">PWM tốc độ</text>
+<line x1="134" y1="574" x2="154" y2="574" stroke="#e8590c" stroke-width="2"/>
+<text x="160" y="578" font-size="11.5" text-anchor="start" font-weight="400" fill="#59636e">chiều quay</text>
+<line x1="238" y1="574" x2="258" y2="574" stroke="#12a37a" stroke-width="2"/>
+<text x="264" y="578" font-size="11.5" text-anchor="start" font-weight="400" fill="#59636e">ra motor</text>
+<line x1="330" y1="574" x2="350" y2="574" stroke="#d63a3a" stroke-width="2"/>
+<text x="356" y="578" font-size="11.5" text-anchor="start" font-weight="400" fill="#59636e">+ pin</text>
+<line x1="400" y1="574" x2="420" y2="574" stroke="#e0a800" stroke-width="2"/>
+<text x="426" y="578" font-size="11.5" text-anchor="start" font-weight="400" fill="#59636e">5 V</text>
+<line x1="460" y1="574" x2="480" y2="574" stroke="#8c959f" stroke-width="2"/>
+<text x="486" y="578" font-size="11.5" text-anchor="start" font-weight="400" fill="#59636e">GND</text>
+<line x1="530" y1="574" x2="550" y2="574" stroke="#8250df" stroke-width="2"/>
+<text x="556" y="578" font-size="11.5" text-anchor="start" font-weight="400" fill="#59636e">đo pin</text>
 </svg>
