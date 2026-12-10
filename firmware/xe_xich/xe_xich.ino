@@ -107,9 +107,11 @@ void setupBle() {
   BLEService svc = bleServer.createService(BLEUUID(BLE_SVC_UUID));
   BLECharacteristic cmd = svc.createCharacteristic(BLEUUID(BLE_CMD_UUID),
       BLEProperty::Write | BLEProperty::WriteNR, BLEPermission::WriteOpen);
+  if (!cmd) LOG("LỖI  không tạo được đặc tính CMD (lệnh lái)");
   cmd.onWrite([](BLECharacteristic c, const BLEConnInfo &conn) { handleCmd(c.getStringValue()); });
   telChr = svc.createCharacteristic(BLEUUID(BLE_TEL_UUID),
-      BLEProperty::Read | BLEProperty::Notify, BLEPermission::ReadWriteOpen);
+      BLEProperty::Read | BLEProperty::Notify, BLEPermission::ReadOpen);   // quyền phải khớp thuộc tính, sai là thư viện từ chối âm thầm
+  if (!telChr) LOG("LỖI  không tạo được đặc tính TEL (thông số)");
   telChr.setValue("t 0 0 0");
   st = bleServer.start();
   if (!st) { LOG("LỖI  khởi động GATT: %s", st.toString()); return; }
