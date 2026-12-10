@@ -14,7 +14,8 @@ Motor right = {PIN_ENB, PIN_IN3, PIN_IN4, INVERT_RIGHT, 0, 0};
 
 volatile uint32_t lastCmdMs = 0;
 bool failsafeOn = true;       // true = đang dừng vì không có lệnh
-int lastPctL = 999, lastPctR = 999;
+volatile int cmdPctL = 0, cmdPctR = 0;   // % điện thoại gửi gần nhất (sau giới hạn pin)
+volatile uint32_t cmdCount = 0;          // đếm lệnh để tính lệnh/giây
 BLEServer bleServer;
 BLECharacteristic telChr;
 int batMv = 0;        // điện áp pin đã lọc (mV), 0 = chưa có mạch đo
@@ -31,11 +32,15 @@ void readBattery() {
 bool batCritical() { return batMv && batMv < BAT_CRIT_MV; }
 
 // Log ra Serial (115200): mốc thời gian + nội dung. Xem bằng `make monitor`.
-// Log gọn: chỉ in sự kiện (kết nối, ngắt, dừng, lỗi) và lệnh lái đã lọc; nhịp tim chỉ khi im lặng lâu.
+// Log 2 phần:
+//  - Sự kiện (kết nối, ngắt, dừng, pin, lỗi): mỗi cái một dòng, có mốc thời gian.
+//  - Thanh trạng thái lái: MỘT dòng ở cuối, vẽ lại 20 lần/giây bằng \r (không cuộn màn hình),
+//    hiện từng 1% của 2 bên xích, số lệnh nhận được mỗi giây và sóng.
 uint32_t lastLogMs = 0;
-#define LOG(fmt, ...) do { lastLogMs = millis(); Serial.printf("[%6.1f] " fmt "\n", lastLogMs / 1000.0, ##__VA_ARGS__); } while (0)
-#define LOG_DRIVE_MS   400     // lệnh lái: in tối đa 1 dòng / 400 ms
-#define LOG_DRIVE_STEP 10      // … và chỉ khi một bên đổi ≥ 10 %
+bool barShown = false;
+#define LOG(fmt, ...) do { lastLogMs = millis(); \
+  Serial.printf("%s[%6.1f] " fmt "\n", barShown ? "\r\033[2K" : "", lastLogMs / 1000.0, ##__VA_ARGS__); \
+  barShown = false; } while (0)
 #define LOG_IDLE_MS    30000   // nhịp tim: in khi 30 s không có log nào
 
 // pct -100..100 → duty có dấu (-255..255), bù vùng chết PWM_MIN
@@ -66,7 +71,7 @@ void rampMotor(Motor &m) {
   applyMotor(m);
 }
 
-void stopAll() { left.target = right.target = 0; lastPctL = lastPctR = 0; }
+void stopAll() { left.target = right.target = 0; cmdPctL = cmdPctR = 0; }
 
 void handleCmd(const String &cmd) {
   lastCmdMs = millis();
@@ -80,15 +85,33 @@ void handleCmd(const String &cmd) {
     }
     left.target = pctToDuty(l);
     right.target = pctToDuty(r);
-    static uint32_t lastDriveLog = 0;
-    bool stopped = (l == 0 && r == 0), wasStopped = (lastPctL == 0 && lastPctR == 0);
-    bool bigChange = abs(l - lastPctL) >= LOG_DRIVE_STEP || abs(r - lastPctR) >= LOG_DRIVE_STEP;
-    if (stopped != wasStopped || (bigChange && millis() - lastDriveLog >= LOG_DRIVE_MS)) {
-      if (stopped) LOG("LÁI  đứng yên");
-      else         LOG("LÁI  trái %4d%%  phải %4d%%", l, r);
-      lastDriveLog = millis(); lastPctL = l; lastPctR = r;
-    }
+    cmdPctL = l; cmdPctR = r; cmdCount++;
   }
+}
+
+// Thanh có dấu: 10 ô lùi bên trái vạch giữa, 10 ô tiến bên phải. Vd +43% → [          |████▌     ]
+void bar(char *out, int pct) {
+  const char *FULL = "█", *HALF = "▌", *EMPTY = "·";
+  int a = abs(pct), cells = a / 10, half = (a % 10) >= 5;
+  char *p = out; *p++ = '[';
+  for (int i = 9; i >= 0; i--) {             // nửa lùi: lấp từ giữa ra trái
+    const char *c = (pct < 0 && i < cells) ? FULL : (pct < 0 && i == cells && half) ? HALF : EMPTY;
+    p += sprintf(p, "%s", c);
+  }
+  *p++ = '|';
+  for (int i = 0; i < 10; i++) {              // nửa tiến: lấp từ giữa ra phải
+    const char *c = (pct > 0 && i < cells) ? FULL : (pct > 0 && i == cells && half) ? HALF : EMPTY;
+    p += sprintf(p, "%s", c);
+  }
+  *p++ = ']'; *p = 0;
+}
+
+void drawBar(size_t nConn, uint32_t rate) {
+  static char bl[80], br[80];
+  bar(bl, cmdPctL); bar(br, cmdPctR);
+  Serial.printf("\r\033[2K  TRÁI %s %+4d%%   PHẢI %s %+4d%%   %2lu lệnh/s  sóng %d dBm",
+                bl, cmdPctL, br, cmdPctR, (unsigned long)rate, rssi);
+  barShown = true;
 }
 
 void setupBle() {
@@ -154,6 +177,16 @@ void loop() {
     stopAll();
   }
 
+  // Thanh trạng thái lái: chỉ khi đang kết nối, vẽ lại theo thời gian thực
+  static uint32_t lastBar = 0, lastRateMs = 0, lastCount = 0, rate = 0;
+  if (now - lastRateMs >= 1000) { rate = cmdCount - lastCount; lastCount = cmdCount; lastRateMs = now; }
+  if (now - lastBar >= 50) {    // 20 lần/giây = đúng nhịp điện thoại gửi lệnh
+    lastBar = now;
+    size_t n = bleServer ? bleServer.getConnectedCount() : 0;
+    if (n) drawBar(n, rate);
+    else if (barShown) { Serial.print("\r\033[2K"); barShown = false; }
+  }
+
   static uint32_t lastRamp = 0;
   if (now - lastRamp >= 10) { lastRamp = now; rampMotor(left); rampMotor(right); }
 
@@ -185,7 +218,7 @@ void loop() {
         else     LOG("TEL  điện thoại CHƯA đăng ký nhận thông số (sóng %d dBm)", rssi);
       }
     }
-    if ((int32_t)(millis() - lastLogMs) >= LOG_IDLE_MS) {   // nhịp tim: chỉ khi lâu không có log, chứng tỏ chương trình vẫn chạy
+    if (!nConn && (int32_t)(millis() - lastLogMs) >= LOG_IDLE_MS) {   // nhịp tim: chỉ khi lâu không có log, chứng tỏ chương trình vẫn chạy
       LOG("…    vẫn chạy · %s · pin %.2f V · sóng %d dBm", nConn ? "đã kết nối" : "chờ kết nối", batMv / 1000.0, rssi);
     }
     digitalWrite(PIN_LED, nConn ? LOW : !digitalRead(PIN_LED)); // nháy = chờ kết nối
