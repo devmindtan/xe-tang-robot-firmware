@@ -27,6 +27,7 @@ Tránh GPIO2/8/9 (chân strapping), 18/19 (USB), 20/21 (UART).
 make setup     # lần đầu: core esp32 + thư viện WebSockets
 make upload    # sinh ui_html.h, biên dịch, nạp (PORT=/dev/ttyACM0)
 make monitor
+make preview   # xem trước giao diện không cần xe: http://localhost:8000
 ```
 Nạp lần đầu không nhận cổng: giữ BOOT, nhấn RESET, thả BOOT.
 Linux cần quyền cổng serial: `sudo usermod -aG dialout $USER` rồi đăng nhập lại.
