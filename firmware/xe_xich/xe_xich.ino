@@ -174,6 +174,14 @@ void loop() {
       snprintf(buf, sizeof buf, "t %lu %d %d %d %d", (unsigned long)now, left.current, right.current, batMv, rssi);
       telChr.setValue(String(buf));
       telChr.notify();
+      // Chẩn đoán: in 1 lần sau mỗi lần kết nối, rồi mỗi khi trạng thái nhận thông số đổi
+      static int lastSub = -1;
+      int sub = telChr.getSubscribedCount();
+      if (sub != lastSub) {
+        lastSub = sub;
+        if (sub) LOG("TEL  điện thoại nhận thông số · pin %d mV · sóng %d dBm", batMv, rssi);
+        else     LOG("TEL  điện thoại CHƯA đăng ký nhận thông số (sóng %d dBm)", rssi);
+      }
     }
     if ((int32_t)(millis() - lastLogMs) >= LOG_IDLE_MS) {   // nhịp tim: chỉ khi lâu không có log, chứng tỏ chương trình vẫn chạy
       LOG("…    vẫn chạy · %s · pin %.2f V · sóng %d dBm", nConn ? "đã kết nối" : "chờ kết nối", batMv / 1000.0, rssi);
