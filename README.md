@@ -34,7 +34,11 @@ Linux cần quyền cổng serial: `sudo usermod -aG dialout $USER` rồi đăng
 ## Điều khiển
 1. Điện thoại vào Wi-Fi **XeXich-Robot** (mật khẩu trong `config.h`).
 2. Mở `http://192.168.4.1` — không cần cài app.
-3. Hai chế độ: **cần lái** (1 tay, trộn tiến/rẽ) và **2 xích** (2 thanh trượt). Nút DỪNG, thanh giới hạn tốc độ.
+3. Bấm **⛶ Toàn màn hình**, xoay ngang (Android tự khoá ngang; iPhone: Chia sẻ → *Thêm vào MH chính* để mở không thanh địa chỉ).
+4. **Cần rời 2 bên:** ngón cái trái lái xích trái, ngón cái phải lái xích phải (đa điểm chạm). Thả tay → bên đó về 0.
+5. **Bù lệch** (−20..+20 %): motor TT không có encoder nên 2 bên quay không đều. Đẩy 2 cần bằng nhau; xe lệch
+   sang trái → kéo bù lệch về **+** (giảm xích phải), lệch phải → **−**. Lưu lại trên điện thoại; bấm đúp để về 0.
+6. **Liên kết 2 bên:** một cần điều khiển cả hai xích (đi thẳng bằng 1 tay, vẫn có bù lệch). Nút DỪNG, giới hạn tốc độ.
 
 An toàn: mất lệnh 500 ms (rớt Wi-Fi, khoá màn hình) → xe tự dừng; tăng/giảm tốc mềm, đổi chiều qua 0.
 
