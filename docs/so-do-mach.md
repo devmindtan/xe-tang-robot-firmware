@@ -13,7 +13,7 @@ ESP32-C3 → L298N → 2 motor TT, nguồn pin 2 × 18650 (7.4 V). Chân khớp 
 | Motor TT vàng 1:48 | 2 | Kéo xích trái / phải |
 | Pin 18650 + hộp 2 cell nối tiếp | 2 | 7.4 V danh định (6.0–8.4 V) |
 | Công tắc gạt | 1 | Ngắt dây dương pin |
-| Điện trở 100 kΩ + 33 kΩ | 1 + 1 | Chia áp đo pin vào GPIO1 (tuỳ chọn) |
+| Điện trở R1 4.7 kΩ + R2 2.1 kΩ (đang lắp; khuyên dùng tỉ lệ ~3:1 như 100k/33k) | 1 + 1 | Chia áp đo pin vào GPIO1 (tuỳ chọn) |
 | Tụ 100–470 µF 10 V | 1 | Lọc 5 V cho ESP32 (khuyên dùng) |
 
 ## Bảng đấu dây
@@ -27,7 +27,7 @@ ESP32-C3 → L298N → 2 motor TT, nguồn pin 2 × 18650 (7.4 V). Chân khớp 
 | GPIO10 | ENB | PWM tốc độ motor phải |
 | 5V | +5V | Nhận 5 V từ ổn áp L298N |
 | GND | GND | Mass chung (bắt buộc) |
-| GPIO1 | giữa R1 100k và R2 33k | Đo điện áp pin (tuỳ chọn) |
+| GPIO1 | giữa R1 4.7k và R2 2.1k | Đo điện áp pin (tuỳ chọn) |
 | — | OUT1 / OUT2 → motor trái | |
 | — | OUT3 / OUT4 → motor phải | |
 | — | +12V ← pin (+) qua công tắc | Nguồn 7.4 V |
@@ -37,7 +37,7 @@ ESP32-C3 → L298N → 2 motor TT, nguồn pin 2 × 18650 (7.4 V). Chân khớp 
 2. **Giữ jumper 5V-EN**: cọc +5V của L298N thành ngõ ra 5 V.
 3. +5V L298N → 5V ESP32; GND L298N → GND ESP32.
 4. Tụ 100–470 µF sát chân 5V–GND của ESP32 (chân dài vào 5V): đỡ sụt áp khi motor khởi động.
-5. Đo pin: pin (+) sau công tắc → 100 kΩ → GPIO1 → 33 kΩ → GND (8.4 V → 2.08 V ở GPIO1).
+5. Đo pin: pin (+) sau công tắc → R1 4.7 kΩ → GPIO1 → R2 2.1 kΩ → GND (8.4 V → 2.59 V ở GPIO1; số R1/R2 đo thực tế điền vào `config.h`).
 
 L298N sụt ~2 V: motor nhận ~5.4 V, đủ cho motor TT (3–6 V).
 **Khi nạp code qua USB:** rút dây +5V giữa L298N và ESP32, hoặc tắt công tắc pin.
