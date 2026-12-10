@@ -10,7 +10,7 @@ build: ui
 upload: build
 	arduino-cli upload --fqbn $(FQBN) -p $(PORT) --input-dir build $(SKETCH)
 preview:
-	@echo "Xem trước giao diện: http://localhost:8000  (điện thoại cùng Wi-Fi: http://$$(hostname -I | cut -d' ' -f1):8000) — Ctrl+C để tắt"
+	@echo "Xem trước giao diện: http://localhost:8000 · Tailscale: http://$$(tailscale ip -4 2>/dev/null || hostname -I | cut -d' ' -f1):8000 — Ctrl+C để tắt"
 	python3 -m http.server 8000 --directory ui
 monitor:
 	arduino-cli monitor -p $(PORT) -c baudrate=115200
