@@ -21,7 +21,7 @@ Sơ đồ đầy đủ + checklist: [`docs/so-do-mach.md`](docs/so-do-mach.md).
 | GND | GND | chung mass bắt buộc |
 | +12V | pin + (qua công tắc) | 7.4 V |
 
-**Đo pin (tuỳ chọn):** pin (+) → R1 → **GPIO1** → R2 → GND (đang lắp 4.7k/2.1k; tỉ lệ R1 ≈ 3 × R2, điền số đo vào `BAT_R1`/`BAT_R2`). Giao diện hiện % + điện áp;
+**Đo pin (tuỳ chọn):** pin (+) → R1 → **GPIO1** → R2 → GND (đang lắp R1 = 4.7k + 2.1k nối tiếp, R2 = 2.1k; tỉ lệ R1 ≈ 3 × R2, điền số đo vào `BAT_R1`/`BAT_R2`). Giao diện hiện % + điện áp;
 < 6.8 V cảnh báo vàng, < 6.4 V đỏ và xe giới hạn tốc độ 50 %. Chưa lắp thì hiện "--".
 Sai số: đo pin bằng đồng hồ, đặt `BAT_CAL = V_thật / V_xe_báo` trong `config.h`.
 

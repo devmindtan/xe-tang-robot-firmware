@@ -33,11 +33,11 @@
 
 // ---- Đo pin (2 × 18650 nối tiếp, 6.0–8.4 V) ----
 // Mạch chia áp: pin (+) sau công tắc → R1 → GPIO1 → R2 → GND. Điền số ĐO THỰC TẾ (cùng đơn vị, chỉ tỉ lệ quan trọng).
-// Đang lắp: R1 4.7k + R2 2.1k → 8.4 V ra 2.59 V (trên ~8.1 V số đo kẹt trần ADC ~2.5 V; vùng pin yếu vẫn chính xác).
+// Đang lắp: R1 = 4.7k nối tiếp 2.1k (6.8k), R2 = 2.1k → 8.4 V ra 1.98 V (trong vùng ADC chính xác).
 // Khuyên dùng: tỉ lệ R1 ≈ 3 × R2, vd 100k/33k, 10k/3.3k, 6.8k/2.2k → 8.4 V ra ~2.05 V.
 // Chưa lắp mạch chia thì chân đọc ~0 V → giao diện ghi "--" và không giới hạn tốc độ.
 #define PIN_BAT        1
-#define BAT_R1         4.7f    // kΩ
+#define BAT_R1         6.8f    // kΩ (4.7k + 2.1k nối tiếp; đo cả cụm điền số thật)
 #define BAT_R2         2.1f    // kΩ
 #define BAT_CAL        1.00f   // hệ số hiệu chỉnh: đo pin bằng đồng hồ, đặt = V_thật / V_xe_báo
 #define BAT_LOW_MV     6800    // 3.4 V/cell: cảnh báo trên giao diện
