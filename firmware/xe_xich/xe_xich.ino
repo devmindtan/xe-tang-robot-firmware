@@ -17,7 +17,12 @@ BLEServer bleServer;
 BLECharacteristic telChr;
 
 // Log ra Serial (115200): mốc thời gian + nội dung. Xem bằng `make monitor`.
-#define LOG(fmt, ...) Serial.printf("[%7.2f] " fmt "\n", millis() / 1000.0, ##__VA_ARGS__)
+// Log gọn: chỉ in sự kiện (kết nối, ngắt, dừng, lỗi) và lệnh lái đã lọc; nhịp tim chỉ khi im lặng lâu.
+uint32_t lastLogMs = 0;
+#define LOG(fmt, ...) do { lastLogMs = millis(); Serial.printf("[%6.1f] " fmt "\n", lastLogMs / 1000.0, ##__VA_ARGS__); } while (0)
+#define LOG_DRIVE_MS   400     // lệnh lái: in tối đa 1 dòng / 400 ms
+#define LOG_DRIVE_STEP 10      // … và chỉ khi một bên đổi ≥ 10 %
+#define LOG_IDLE_MS    30000   // nhịp tim: in khi 30 s không có log nào
 
 // pct -100..100 → duty có dấu (-255..255), bù vùng chết PWM_MIN
 int pctToDuty(int pct) {
@@ -51,16 +56,19 @@ void stopAll() { left.target = right.target = 0; lastPctL = lastPctR = 0; }
 
 void handleCmd(const String &cmd) {
   lastCmdMs = millis();
-  if (failsafeOn) { failsafeOn = false; LOG("LỆNH nhận lại tín hiệu điều khiển"); }
-  if (cmd.length() >= 1 && cmd[0] == 's') { LOG("NÚT  DỪNG"); stopAll(); return; }
+  failsafeOn = false;
+  if (cmd.length() >= 1 && cmd[0] == 's') { LOG("DỪNG  (nút)"); stopAll(); return; }
   int l, r;
   if (sscanf(cmd.c_str(), "d %d %d", &l, &r) == 2) {
     left.target = pctToDuty(l);
     right.target = pctToDuty(r);
-    // Chỉ in khi giá trị đổi ≥ 5% (hoặc về 0) để log không bị tràn 20 dòng/giây
-    if (abs(l - lastPctL) >= 5 || abs(r - lastPctR) >= 5 || ((l == 0) != (lastPctL == 0)) || ((r == 0) != (lastPctR == 0))) {
-      LOG("LÁI  trái %4d%%  phải %4d%%  → duty %4d / %4d", l, r, left.target, right.target);
-      lastPctL = l; lastPctR = r;
+    static uint32_t lastDriveLog = 0;
+    bool stopped = (l == 0 && r == 0), wasStopped = (lastPctL == 0 && lastPctR == 0);
+    bool bigChange = abs(l - lastPctL) >= LOG_DRIVE_STEP || abs(r - lastPctR) >= LOG_DRIVE_STEP;
+    if (stopped != wasStopped || (bigChange && millis() - lastDriveLog >= LOG_DRIVE_MS)) {
+      if (stopped) LOG("LÁI  đứng yên");
+      else         LOG("LÁI  trái %4d%%  phải %4d%%", l, r);
+      lastDriveLog = millis(); lastPctL = l; lastPctR = r;
     }
   }
 }
@@ -71,10 +79,10 @@ void setupBle() {
   BLE.setPower(BLE_TX_DBM);
   bleServer = BLE.createServer();
   bleServer.onConnect([](BLEServer srv, const BLEConnInfo &c) {
-    LOG("BLE  điện thoại kết nối %s (MTU %d)", c.getAddress().toString().c_str(), c.getMTU());
+    LOG("BLE  đã kết nối %s", c.getAddress().toString().c_str());
   });
   bleServer.onDisconnect([](BLEServer srv, const BLEConnInfo &c, uint8_t reason) {
-    LOG("BLE  ngắt kết nối (mã 0x%02X) → dừng xe, phát lại tín hiệu", reason);
+    LOG("BLE  ngắt kết nối (0x%02X) → dừng xe", reason);
     stopAll();
     srv.startAdvertising();
   });
@@ -91,7 +99,7 @@ void setupBle() {
   adv.addServiceUUID(BLEUUID(BLE_SVC_UUID));
   st = adv.start();
   if (!st) { LOG("LỖI  phát tín hiệu BLE: %s", st.toString()); return; }
-  LOG("BLE  đang phát tên \"%s\", công suất %d dBm — chờ điện thoại kết nối", BLE_NAME, BLE_TX_DBM);
+  LOG("BLE  sẵn sàng \"%s\" — chờ điện thoại", BLE_NAME);
 }
 
 void setupMotor(const Motor &m) {
@@ -104,22 +112,20 @@ void setupMotor(const Motor &m) {
 void setup() {
   Serial.begin(115200);
   delay(300);
-  LOG("=== XE XÍCH khởi động — ESP32-C3, chip rev %d, CPU %lu MHz ===", ESP.getChipRevision(), (unsigned long)ESP.getCpuFreqMHz());
-  LOG("CHÂN ENA=%d IN1=%d IN2=%d IN3=%d IN4=%d ENB=%d · PWM %d Hz %d bit, min %d", PIN_ENA, PIN_IN1, PIN_IN2, PIN_IN3, PIN_IN4, PIN_ENB, PWM_FREQ, PWM_BITS, PWM_MIN);
+  LOG("=== XE XÍCH khởi động · PWM %d Hz, min %d ===", PWM_FREQ, PWM_MIN);
   pinMode(PIN_LED, OUTPUT);
   digitalWrite(PIN_LED, HIGH);
   setupMotor(left);
   setupMotor(right);
 
   setupBle();
-  LOG("SẴN SÀNG");
 }
 
 void loop() {
   uint32_t now = millis();
   if (now - lastCmdMs > FAILSAFE_MS && !failsafeOn) {
     failsafeOn = true;
-    LOG("AN TOÀN mất lệnh > %d ms → dừng xe", FAILSAFE_MS);
+    if (bleServer && bleServer.getConnectedCount()) LOG("DỪNG  (mất lệnh > %d ms)", FAILSAFE_MS);
     stopAll();
   }
 
@@ -136,11 +142,8 @@ void loop() {
       telChr.setValue(String(buf));
       telChr.notify();
     }
-    static uint32_t lastHb = 0;
-    if (now - lastHb >= 5000) {   // nhịp tim 5 giây/lần: chứng tỏ chương trình vẫn chạy
-      lastHb = now;
-      LOG("NHỊP BLE %u máy · motor trái %d phải %d · RAM trống %lu B",
-          (unsigned)nConn, left.current, right.current, (unsigned long)ESP.getFreeHeap());
+    if (now - lastLogMs >= LOG_IDLE_MS) {   // nhịp tim: chỉ khi lâu không có log, chứng tỏ chương trình vẫn chạy
+      LOG("…    vẫn chạy · %s · RAM %lu KB", nConn ? "đã kết nối" : "chờ kết nối", (unsigned long)ESP.getFreeHeap() / 1024);
     }
     digitalWrite(PIN_LED, nConn ? LOW : !digitalRead(PIN_LED)); // nháy = chờ kết nối
   }
