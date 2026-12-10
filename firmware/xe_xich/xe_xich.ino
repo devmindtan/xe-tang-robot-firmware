@@ -5,6 +5,7 @@
 // Xe → điện thoại (notify đặc tính TEL) mỗi giây: "t <ms_uptime> <trai_duty> <phai_duty> <pin_mV> <rssi_dBm>"
 //   pin_mV = 0 khi chưa lắp mạch đo; rssi = 0 khi chưa đọc được.
 #include <BLE.h>
+#include <host/ble_gap.h>   // đọc RSSI trực tiếp từ NimBLE
 #include "config.h"
 
 struct Motor { uint8_t en, a, b; bool inv; int target; int current; };
@@ -163,7 +164,11 @@ void loop() {
     if (batMv && batMv < BAT_LOW_MV && !lowLogged)  { lowLogged = true;  LOG("PIN  yếu %.2f V — nên sạc", batMv / 1000.0); }
     if (batCritical() && !critLogged)               { critLogged = true; LOG("PIN  cạn %.2f V → giới hạn tốc độ %d%%", batMv / 1000.0, BAT_CRIT_MAXPCT); }
     rssi = 0;
-    if (nConn) { auto cs = bleServer.getConnections(); if (!cs.empty()) rssi = cs[0].getRSSI(); }
+    if (nConn) {   // getConnections() chỉ giữ RSSI lúc mới nối → hỏi NimBLE mỗi giây
+      auto cs = bleServer.getConnections();
+      int8_t v;
+      if (!cs.empty() && ble_gap_conn_rssi(cs[0].getHandle(), &v) == 0) rssi = v;
+    }
     if (nConn && telChr) {
       char buf[48];
       snprintf(buf, sizeof buf, "t %lu %d %d %d %d", (unsigned long)now, left.current, right.current, batMv, rssi);
