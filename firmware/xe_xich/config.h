@@ -25,19 +25,21 @@
 #define PIN_BAT  1   // ADC đo pin
 #elif defined(XE_BOARD_CAM)
 // ESP32-CAM (AI Thinker). Camera chiếm gần hết chân; còn trống: 2, 4, 12, 13, 14, 15.
-// ENA/ENB đặt ở GPIO12 và GPIO2: hai chân này có điện trở kéo xuống, mức THẤP lúc khởi động
-// → motor bị tắt trong ~1 s ESP32 đang khởi động (GPIO14/15 tự lên mức cao lúc khởi động, không được làm EN).
-// GPIO4 nối thêm đèn flash trắng → dùng làm IN4 (đèn sáng khi motor phải chạy lùi).
+// Chế độ 4 dây: CẮM LẠI jumper ENA/ENB trên L298N (luôn bật), PWM thẳng trên IN1..IN4.
+// → thừa ra GPIO4 (đèn flash, điều khiển riêng từ điện thoại) và GPIO2 (để trống, dễ nạp code).
+// Lúc khởi động GPIO14/15 tự lên cao: đặt chung một motor → cả 2 IN cao = phanh, không tự quay.
 // GPIO16 là PSRAM, 1/3 là cổng nạp → không dùng. Hết chân ADC trống → không đo pin.
-#define PIN_ENA  12  // PWM motor trái
+#define MOTOR_PWM_ON_IN 1
+#define PIN_ENA  255  // không dùng (jumper ENA cắm lại)
 #define PIN_IN1  15
 #define PIN_IN2  14
-#define PIN_IN3  13
-#define PIN_IN4  4
-#define PIN_ENB  2   // PWM motor phải
-#define PIN_LED  33  // LED đỏ nhỏ mặt sau
+#define PIN_IN3  12
+#define PIN_IN4  13
+#define PIN_ENB  255  // không dùng (jumper ENB cắm lại)
+#define PIN_FLASH 4   // đèn flash trắng trên bo
+#define PIN_LED  33   // LED đỏ nhỏ mặt sau
 #define LED_ON   LOW
-#define PIN_BAT  -1  // không đo pin
+#define PIN_BAT  -1   // không đo pin
 #else
 // ESP32 thường (DevKit V1 / WROOM-32). GPIO6–11 nối flash, 0/2/12/15 strapping → không dùng.
 #define PIN_ENA  25  // PWM motor trái

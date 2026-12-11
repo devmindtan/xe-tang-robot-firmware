@@ -19,7 +19,9 @@ header{display:flex;gap:8px;align-items:center;justify-content:space-between;pad
 #bt.on{background:#1d3a2b;border-color:#2f7a52;font-weight:500}
 #bt.on i{background:#3ddc84}
 @keyframes blink{50%{opacity:.2}}
-#fs{font-size:20px;padding:6px 12px;line-height:1}
+#fs,#fl{font-size:20px;padding:6px 12px;line-height:1}
+#fl[hidden]{display:none}
+#fl.on{background:#fde68a;color:#111}
 /* Thông số xe: pin + sóng */
 .stats{display:flex;gap:14px;align-items:center;margin-left:auto;font:600 14px ui-monospace,monospace}
 .stat{display:flex;align-items:center;gap:6px;opacity:.35}
@@ -61,6 +63,7 @@ main{flex:1;display:flex;align-items:stretch;justify-content:space-between;gap:1
     <span class="stat" id="batS" title="Pin"><span class="bat"><i id="batI"></i></span><span id="batT">--</span></span>
     <span class="stat" id="sigS" title="Sóng Bluetooth"><span class="sig"><b></b><b></b><b></b><b></b></span><span id="sigT">--</span></span>
   </div>
+  <button id="fl" title="Đèn flash" hidden>🔦</button>
   <button id="fs" title="Toàn màn hình">⛶</button>
 </header>
 <main>
@@ -112,7 +115,8 @@ function batPct(mv){
 function onTel(t){
   const p=t.trim().split(/\s+/); if(p[0]!=='t') return;
   lastTel=Date.now();
-  const mv=+p[4]||0, rssi=+p[5]||0;
+  const mv=+p[4]||0, rssi=+p[5]||0, fl=p.length>6?+p[6]:-1;
+  $('#fl').hidden=fl<0; if(fl>=0) $('#fl').classList.toggle('on',fl>0);
   const bs=$('#batS');
   if(mv>0){
     const pc=batPct(mv);
@@ -134,7 +138,7 @@ setInterval(()=>{ if(Date.now()-lastTel>3000){ $('#batS').classList.remove('live
   $('#sigS').querySelectorAll('b').forEach(b=>b.classList.remove('on')); $('#sigT').textContent='--'; } },1000);
 
 function onDrop(){
-  cmdChr=null; L=R=0; buzz([60,60,60]);
+  cmdChr=null; L=R=0; buzz([60,60,60]); $('#fl').hidden=true;
   if(wantConn) reconnect(); else st('Kết nối xe','');
 }
 async function reconnect(){
@@ -205,6 +209,12 @@ slider($('#sr'),v=>R=v);
 $('#stop').onclick=async()=>{
   L=R=0; buzz(80);
   if(ready()){ try{ await cmdChr.writeValueWithoutResponse(enc.encode('s')); }catch(e){} }
+};
+$('#fl').onclick=async()=>{
+  if(!ready()) return;
+  const on=!$('#fl').classList.contains('on');
+  $('#fl').classList.toggle('on',on); buzz(30);
+  try{ await cmdChr.writeValueWithoutResponse(enc.encode(on?'f 100':'f 0')); }catch(e){}
 };
 const showSet=()=>{$('#spdv').textContent=$('#spd').value+'%';$('#trimv').textContent=($('#trim').value>0?'+':'')+$('#trim').value};
 $('#spd').oninput=()=>{store.set('spd',$('#spd').value);showSet()};

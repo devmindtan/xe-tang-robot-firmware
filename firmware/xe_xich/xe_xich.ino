@@ -2,8 +2,9 @@
 // Giao diện: ui/index.html (đăng trên GitHub Pages), dùng Web Bluetooth của Chrome Android.
 // Giao thức (text, ghi vào đặc tính CMD):  "d <trai> <phai>"  mỗi giá trị -100..100 (%), ~20 lần/giây
 //                                          "s"                dừng ngay
-// Xe → điện thoại (notify đặc tính TEL) mỗi giây: "t <ms_uptime> <trai_duty> <phai_duty> <pin_mV> <rssi_dBm>"
-//   pin_mV = 0 khi chưa lắp mạch đo; rssi = 0 khi chưa đọc được.
+//                                          "f <0..100>"       đèn flash (chỉ ESP32-CAM)
+// Xe → điện thoại (notify đặc tính TEL) mỗi giây: "t <ms_uptime> <trai_duty> <phai_duty> <pin_mV> <rssi_dBm> <den_%>"
+//   pin_mV = 0 khi chưa lắp mạch đo; rssi = 0 khi chưa đọc được; den = -1 khi bo không có đèn flash.
 #include <BLE.h>
 #if __has_include(<host/ble_gap.h>)
 #include <host/ble_gap.h>   // đọc RSSI trực tiếp từ NimBLE (ESP32-C3)
@@ -22,7 +23,15 @@ volatile uint32_t cmdCount = 0;          // đếm lệnh để tính lệnh/gi�
 BLEServer bleServer;
 BLECharacteristic telChr;
 int batMv = 0;        // điện áp pin đã lọc (mV), 0 = chưa có mạch đo
-int8_t rssi = 0;      // sóng BLE của điện thoại đang nối (dBm)
+int8_t rssi = 0;
+int flashPct = -1;    // đèn flash 0..100 %, -1 = bo không có đèn
+
+void setFlash(int pct) {
+#ifdef PIN_FLASH
+  flashPct = constrain(pct, 0, 100);
+  ledcWrite(PIN_FLASH, flashPct * 255 / 100);
+#endif
+}      // sóng BLE của điện thoại đang nối (dBm)
 
 // Đọc pin: trung bình 16 mẫu, lọc trượt để bỏ dao động khi motor kéo
 void readBattery() {
@@ -58,6 +67,12 @@ int pctToDuty(int pct) {
 
 void applyMotor(const Motor &m) {
   int d = m.inv ? -m.current : m.current;
+#ifdef MOTOR_PWM_ON_IN
+  // EN luôn bật bằng jumper: PWM chân IN theo chiều quay, chân kia về 0 (thả trôi lúc tắt xung)
+  ledcWrite(m.a, d > 0 ? d : 0);
+  ledcWrite(m.b, d < 0 ? -d : 0);
+  return;
+#endif
   if (d == 0) {                    // thả trôi (coast); đổi HIGH/HIGH nếu muốn phanh
     digitalWrite(m.a, LOW); digitalWrite(m.b, LOW);
   } else {
@@ -81,7 +96,8 @@ void handleCmd(const String &cmd) {
   lastCmdMs = millis();
   failsafeOn = false;
   if (cmd.length() >= 1 && cmd[0] == 's') { LOG("DỪNG  (nút)"); stopAll(); return; }
-  int l, r;
+  int l, r, f;
+  if (sscanf(cmd.c_str(), "f %d", &f) == 1) { setFlash(f); LOG("ĐÈN  %d%%", flashPct); return; }
   if (sscanf(cmd.c_str(), "d %d %d", &l, &r) == 2) {
     if (batCritical()) {               // pin cạn: giới hạn tốc độ
       l = constrain(l, -BAT_CRIT_MAXPCT, BAT_CRIT_MAXPCT);
@@ -131,7 +147,7 @@ void setupBle() {
   });
   bleServer.onDisconnect([](BLEServer srv, const BLEConnInfo &c, uint8_t reason) {
     LOG("BLE  ngắt kết nối (0x%02X) → dừng xe", reason);
-    stopAll();
+    stopAll(); if (flashPct > 0) setFlash(0);
     srv.startAdvertising();
   });
   BLEService svc = bleServer.createService(BLEUUID(BLE_SVC_UUID));
@@ -153,6 +169,11 @@ void setupBle() {
 }
 
 void setupMotor(const Motor &m) {
+#ifdef MOTOR_PWM_ON_IN
+  ledcAttach(m.a, PWM_FREQ, PWM_BITS); ledcWrite(m.a, 0);
+  ledcAttach(m.b, PWM_FREQ, PWM_BITS); ledcWrite(m.b, 0);
+  return;
+#endif
   pinMode(m.a, OUTPUT); pinMode(m.b, OUTPUT);
   digitalWrite(m.a, LOW); digitalWrite(m.b, LOW);
   ledcAttach(m.en, PWM_FREQ, PWM_BITS);
@@ -167,6 +188,10 @@ void setup() {
   digitalWrite(PIN_LED, !LED_ON);
   setupMotor(left);
   setupMotor(right);
+#ifdef PIN_FLASH
+  ledcAttach(PIN_FLASH, 5000, 8);
+  setFlash(0);
+#endif
 
   if (PIN_BAT >= 0) analogSetPinAttenuation(PIN_BAT, ADC_11db);   // đọc được tới ~2.5 V
   readBattery();
@@ -217,7 +242,7 @@ void loop() {
     }
     if (nConn && telChr) {
       char buf[48];
-      snprintf(buf, sizeof buf, "t %lu %d %d %d %d", (unsigned long)now, left.current, right.current, batMv, rssi);
+      snprintf(buf, sizeof buf, "t %lu %d %d %d %d %d", (unsigned long)now, left.current, right.current, batMv, rssi, flashPct);
       telChr.setValue(String(buf));
       telChr.notify();
       // Chẩn đoán: in 1 lần sau mỗi lần kết nối, rồi mỗi khi trạng thái nhận thông số đổi
