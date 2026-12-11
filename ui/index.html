@@ -45,8 +45,11 @@ main{flex:1;display:flex;align-items:stretch;justify-content:space-between;gap:1
 .slider.active .knob{transition:none;background:#6aa6ef}
 .slider .tag{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:11px;letter-spacing:1px;opacity:.45}
 .mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;min-width:0}
-#stop{width:min(100%,200px);background:#b3342e;border-color:#d4463f;font-weight:800;font-size:22px;padding:20px 0;border-radius:18px;box-shadow:0 4px 14px #0008}
-#stop:active{transform:scale(.96)}
+/* Nút khoá cứng động cơ: đỏ = đang khoá (phanh, bỏ qua lệnh lái), xám = đã mở */
+#stop{width:min(100%,200px);font-size:30px;line-height:1;padding:14px 0;border-radius:14px;background:#22272e;border-color:#343b45}
+#stop.locked{background:#b3342e;border-color:#d4463f}
+#stop:active{filter:brightness(1.2)}
+body.locked .slider{opacity:.35}
 .set{width:min(100%,260px);display:grid;grid-template-columns:auto 1fr 3.2em;gap:10px 10px;align-items:center;font-size:13px;color:#aab}
 .set input{width:100%;accent-color:#4b8bd8}
 .set b{font:600 13px ui-monospace,monospace;color:#e8e8e8;text-align:right}
@@ -62,9 +65,10 @@ body.video .slider .knob{background:#4b8bd8cc}
 /* Hàng dưới: nút dừng tròn nằm cạnh ô cài đặt, sát mép dưới → giữa video để trống */
 body.video .mid{z-index:1;flex-direction:row;align-items:flex-end;justify-content:center;gap:10px;padding-bottom:10px;pointer-events:none}
 body.video .mid>*{pointer-events:auto}
-body.video #stop{flex:none;width:auto;padding:8px 16px;font-size:14px;font-weight:700;border-radius:10px;
-  background:#b3342e;border:1px solid #d4463f;box-shadow:none}
-body.video #stop:active{background:#d4463f}
+.bar{display:contents}
+body.video .bar{display:flex;gap:10px;align-items:stretch}
+body.video #stop{flex:none;width:56px;padding:0;font-size:24px;border-radius:12px}
+body.video #stop:not(.locked){background:#121417aa}
 body.video .set{width:min(100%,230px);padding:8px 12px;border-radius:12px;background:#121417aa;gap:6px 8px;font-size:12px}
 @media (orientation:portrait){
   main{gap:8px;padding:6px 8px 12px}
@@ -86,10 +90,12 @@ body.video .set{width:min(100%,230px);padding:8px 12px;border-radius:12px;backgr
   <div class="slider" id="sl"><div class="knob">0</div><div class="tag">TRÁI</div></div>
   <img id="cam" hidden alt="">
   <div class="mid">
-    <button id="stop">DỪNG</button>
+    <div class="bar">
+    <button id="stop" class="locked" title="Khoá động cơ">🔒</button>
     <div class="set">
       <span>Tốc độ</span><input id="spd" type="range" min="30" max="100" value="70"><b id="spdv">70%</b>
       <span>Bù lệch</span><input id="trim" type="range" min="-20" max="20" value="0"><b id="trimv">0</b>
+    </div>
     </div>
   </div>
   <div class="slider" id="sr"><div class="knob">0</div><div class="tag">PHẢI</div></div>
@@ -116,13 +122,22 @@ function raw(text){                       // gửi ngay (nút dừng)
   cmdChr.writeValueWithoutResponse(enc.encode(text)).catch(()=>{});
 }
 let flashWant=null, flashHoldUntil=0;     // lệnh đèn chờ gửi; giữ trạng thái nút tới khi xe xác nhận
+let lockWant=null, lockHoldUntil=0;       // lệnh khoá chờ gửi (ưu tiên như lệnh đèn)
 async function send(text){
   if(!ready()||busy) return;               // không xếp hàng lệnh cũ: chỉ gửi lệnh mới nhất
   if(WIFI){
-    try{ if(flashWant!==null){ ws.send('f '+flashWant); flashWant=null; } ws.send(text); }catch(e){}
+    try{
+      if(lockWant!==null){ ws.send('k '+lockWant); lockWant=null; }
+      if(flashWant!==null){ ws.send('f '+flashWant); flashWant=null; }
+      ws.send(text);
+    }catch(e){}
     return;
   }
   busy=true;
+  if(lockWant!==null){                     // lệnh khoá ưu tiên nhất, gửi có xác nhận
+    const k=lockWant;
+    try{ await cmdChr.writeValueWithResponse(enc.encode('k '+k)); if(lockWant===k) lockWant=null; }catch(e){}
+  }
   if(flashWant!==null){                    // lệnh đèn ưu tiên, gửi có xác nhận để không bị rơi
     const f=flashWant;
     try{ await cmdChr.writeValueWithResponse(enc.encode('f '+f)); if(flashWant===f) flashWant=null; }catch(e){}
@@ -150,6 +165,7 @@ function onTel(t){
   const p=t.trim().split(/\s+/); if(p[0]!=='t') return;
   lastTel=Date.now();
   const mv=+p[4]||0, rssi=+p[5]||0, fl=p.length>6?+p[6]:-1;
+  if(p.length>7 && lockWant===null && Date.now()>lockHoldUntil) showLock(p[7]==='1');
   $('#fl').hidden=fl<0;
   if(fl>=0 && flashWant===null && Date.now()>flashHoldUntil) $('#fl').classList.toggle('on',fl>0);
   const bs=$('#batS');
@@ -257,10 +273,16 @@ function slider(el,set){
 slider($('#sl'),v=>L=v);
 slider($('#sr'),v=>R=v);
 
-$('#stop').onclick=async()=>{
-  L=R=0; buzz(80);
-  raw('s');
+// ---- Khoá cứng động cơ: bấm để khoá (phanh + bỏ qua lệnh lái) / mở khoá ----
+function showLock(on){ $('#stop').classList.toggle('locked',on); $('#stop').textContent=on?'🔒':'🔓';
+  $('#stop').title=on?'Đang khoá động cơ — bấm để mở':'Bấm để khoá động cơ'; document.body.classList.toggle('locked',on); }
+$('#stop').onclick=()=>{
+  const on=!$('#stop').classList.contains('locked');
+  if(on){ L=R=0; raw('s'); }
+  showLock(on); buzz(on?80:30);
+  lockWant=on?1:0; lockHoldUntil=Date.now()+2500;
 };
+showLock(true);
 $('#fl').onclick=async()=>{
   if(!ready()) return;
   const on=!$('#fl').classList.contains('on');

@@ -3,7 +3,8 @@
 // Giao thức (text, ghi vào đặc tính CMD):  "d <trai> <phai>"  mỗi giá trị -100..100 (%), ~20 lần/giây
 //                                          "s"                dừng ngay
 //                                          "f <0..100>"       đèn flash (chỉ ESP32-CAM)
-// Xe → điện thoại (notify đặc tính TEL) mỗi giây: "t <ms_uptime> <trai_duty> <phai_duty> <pin_mV> <rssi_dBm> <den_%>"
+//                                          "k <1|0>"          khoá cứng / mở khoá động cơ (bật xe lên là khoá)
+// Xe → điện thoại (notify đặc tính TEL) mỗi giây: "t <ms_uptime> <trai_duty> <phai_duty> <pin_mV> <rssi_dBm> <den_%> <khoa>"
 //   pin_mV = 0 khi chưa lắp mạch đo; rssi = 0 khi chưa đọc được; den = -1 khi bo không có đèn flash.
 // ESP32-CAM (make BOARD=cam): không dùng Bluetooth; xe tự phát Wi-Fi, giao diện + video + lệnh qua cam_net.cpp.
 #include "config.h"
@@ -33,7 +34,8 @@ BLECharacteristic telChr;
 #endif
 int batMv = 0;        // điện áp pin đã lọc (mV), 0 = chưa có mạch đo
 int8_t rssi = 0;
-int flashPct = -1;    // đèn flash 0..100 %, -1 = bo không có đèn
+int flashPct = -1;
+volatile bool locked = true;   // khoá cứng: bỏ qua lệnh lái + phanh điện. Bật xe lên là khoá, mở từ điện thoại.    // đèn flash 0..100 %, -1 = bo không có đèn
 
 void setFlash(int pct) {
 #ifdef PIN_FLASH
@@ -76,6 +78,16 @@ int pctToDuty(int pct) {
 
 void applyMotor(const Motor &m) {
   int d = m.inv ? -m.current : m.current;
+  int maxDuty = (1 << PWM_BITS) - 1;
+  if (locked && d == 0) {          // khoá cứng: nối tắt 2 đầu motor qua L298N → ghì bánh xích
+#ifdef MOTOR_PWM_ON_IN
+    ledcWrite(m.a, maxDuty); ledcWrite(m.b, maxDuty);
+#else
+    digitalWrite(m.a, HIGH); digitalWrite(m.b, HIGH);
+    ledcWrite(m.en, maxDuty);
+#endif
+    return;
+  }
 #ifdef MOTOR_PWM_ON_IN
   // EN luôn bật bằng jumper: PWM chân IN theo chiều quay, chân kia về 0 (thả trôi lúc tắt xung)
   ledcWrite(m.a, d > 0 ? d : 0);
@@ -105,8 +117,18 @@ void handleCmd(const String &cmd) {
   lastCmdMs = millis();
   failsafeOn = false;
   if (cmd.length() >= 1 && cmd[0] == 's') { LOG("DỪNG  (nút)"); stopAll(); return; }
-  int l, r, f;
+  int l, r, f, k;
   if (sscanf(cmd.c_str(), "f %d", &f) == 1) { setFlash(f); LOG("ĐÈN  %d%%", flashPct); return; }
+  if (sscanf(cmd.c_str(), "k %d", &k) == 1) {
+    bool want = k != 0;
+    if (want != locked) {
+      locked = want;
+      if (locked) { stopAll(); left.current = right.current = 0; }   // phanh ngay, không chờ dốc giảm tốc
+      LOG("%s", locked ? "KHOÁ  động cơ (phanh cứng)" : "MỞ   khoá động cơ");
+    }
+    return;
+  }
+  if (locked) { stopAll(); return; }   // đang khoá: bỏ qua lệnh lái
   if (sscanf(cmd.c_str(), "d %d %d", &l, &r) == 2) {
     if (batCritical()) {               // pin cạn: giới hạn tốc độ
       l = constrain(l, -BAT_CRIT_MAXPCT, BAT_CRIT_MAXPCT);
@@ -270,7 +292,7 @@ void loop() {
     if (nConn) {
       rssi = netRssi();
       char buf[64];
-      snprintf(buf, sizeof buf, "t %lu %d %d %d %d %d", (unsigned long)now, left.current, right.current, batMv, rssi, flashPct);
+      snprintf(buf, sizeof buf, "t %lu %d %d %d %d %d %d", (unsigned long)now, left.current, right.current, batMv, rssi, flashPct, (int)locked);
       netSendTel(buf);
     }
 #else
@@ -289,8 +311,8 @@ void loop() {
 #endif
     }
     if (nConn && telChr) {
-      char buf[48];
-      snprintf(buf, sizeof buf, "t %lu %d %d %d %d %d", (unsigned long)now, left.current, right.current, batMv, rssi, flashPct);
+      char buf[64];
+      snprintf(buf, sizeof buf, "t %lu %d %d %d %d %d %d", (unsigned long)now, left.current, right.current, batMv, rssi, flashPct, (int)locked);
       telChr.setValue(String(buf));
       telChr.notify();
       // Chẩn đoán: in 1 lần sau mỗi lần kết nối, rồi mỗi khi trạng thái nhận thông số đổi
