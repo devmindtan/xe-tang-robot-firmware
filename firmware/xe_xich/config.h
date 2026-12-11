@@ -24,23 +24,32 @@
 #define LED_ON   LOW
 #define PIN_BAT  1   // ADC đo pin
 #elif defined(XE_BOARD_CAM)
-// ESP32-CAM (AI Thinker). Chân dùng: 2, 3, 4, 12, 13, 14, 15, 16.
-// GPIO16 vốn nối PSRAM: build không bật PSRAM (FQBN esp32:esp32:esp32) nên dùng được làm IN4.
-// GPIO3 (U0R) là chân nhận của cổng nạp; log chỉ cần TX (GPIO1) nên sau khởi động dùng làm IN3.
-//   Lúc nạp code dây USB-TTL TX cắm chung U0R với IN3 → TẮT PIN khi nạp.
-// ENA/ENB ở GPIO12/GPIO2: THẤP lúc khởi động → motor tắt khi ESP32 đang khởi động.
-// GPIO13 (ADC2, không phải chân khởi động) đo pin — ADC2 chỉ xung đột với Wi-Fi, BLE vẫn đọc được.
-// GPIO4 (đèn flash) điều khiển riêng từ điện thoại.
+// ESP32-CAM (AI Thinker), chạy Wi-Fi + camera (cam_net.cpp), không Bluetooth.
+// Chân trống: 2, 3, 4, 12, 13, 14, 15 (16 dành cho PSRAM của camera).
+// GPIO3 (U0R) là chân nhận cổng nạp; log chỉ cần TX nên sau khởi động dùng làm IN3 → TẮT PIN khi nạp.
+// ENA/ENB ở GPIO12/GPIO2: THẤP lúc khởi động → bánh không tự quay khi bật công tắc.
+// Không đo pin: các chân ADC còn trống đều là ADC2, bị Wi-Fi chiếm.
 #define PIN_ENA  12  // PWM motor trái
 #define PIN_IN1  15
 #define PIN_IN2  14
 #define PIN_IN3  3   // U0R
-#define PIN_IN4  16
+#define PIN_IN4  13
 #define PIN_ENB  2   // PWM motor phải
 #define PIN_FLASH 4  // đèn flash trắng trên bo
+#define FLASH_AUTO_PCT 100   // độ sáng đèn khi bật Wi-Fi (0 = tắt); đèn nóng, có thể hạ xuống 30–50
 #define PIN_LED  33  // LED đỏ nhỏ mặt sau
 #define LED_ON   LOW
-#define PIN_BAT  13  // giữa mạch chia áp
+#define PIN_BAT  -1  // không đo pin
+
+// Wi-Fi xe tự phát: điện thoại vào mạng này rồi mở http://192.168.4.1
+#define WIFI_SSID    "XeXich-CAM"
+#define WIFI_PASS    "xexich123"   // ít nhất 8 ký tự
+#define WIFI_CHANNEL 6
+// Camera: FRAMESIZE_QVGA 320×240 (mượt), FRAMESIZE_VGA 640×480 (nét, giật hơn)
+#define CAM_FRAME    FRAMESIZE_VGA
+#define CAM_QUALITY  14    // 10 = nét/nặng … 30 = mờ/nhẹ
+#define CAM_VFLIP    0     // lật dọc nếu hình bị ngược
+#define CAM_HMIRROR  0
 #else
 // ESP32 thường (DevKit V1 / WROOM-32). GPIO6–11 nối flash, 0/2/12/15 strapping → không dùng.
 #define PIN_ENA  25  // PWM motor trái

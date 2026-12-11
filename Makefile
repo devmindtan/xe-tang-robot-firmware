@@ -2,8 +2,8 @@
 # make BOARD=esp32 → ESP32 thường (DevKit) · make BOARD=cam → ESP32-CAM (AI Thinker)
 BOARD ?= c3
 ifeq ($(BOARD),cam)
-# ESP32-CAM build như ESP32 thường (không bật PSRAM) → GPIO16 dùng được cho motor
-FQBN ?= esp32:esp32:esp32
+# ESP32-CAM: bật PSRAM cho camera, phân vùng 3 MB (Wi-Fi + camera nặng)
+FQBN ?= esp32:esp32:esp32cam
 PORT ?= /dev/ttyUSB0
 EXTRA = --build-property compiler.cpp.extra_flags=-DXE_BOARD_CAM
 else ifeq ($(BOARD),esp32)
@@ -16,6 +16,7 @@ endif
 SKETCH = firmware/xe_xich
 
 build:
+	python3 tools/embed_ui.py
 	limited arduino-cli compile --fqbn $(FQBN) --jobs 7 $(EXTRA) --output-dir build/$(BOARD) $(SKETCH)
 upload: build
 	arduino-cli upload --fqbn $(FQBN) -p $(PORT) --input-dir build/$(BOARD) $(SKETCH)

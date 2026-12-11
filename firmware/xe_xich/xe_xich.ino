@@ -1,10 +1,14 @@
-// Firmware xe xích robot — ESP32-C3 (hoặc ESP32 thường) + L298N, điều khiển bằng điện thoại qua Bluetooth LE.
+// Firmware xe xích robot — ESP32-C3 / ESP32 thường (Bluetooth LE) hoặc ESP32-CAM (Wi-Fi + video) + L298N.
 // Giao diện: ui/index.html (đăng trên GitHub Pages), dùng Web Bluetooth của Chrome Android.
 // Giao thức (text, ghi vào đặc tính CMD):  "d <trai> <phai>"  mỗi giá trị -100..100 (%), ~20 lần/giây
 //                                          "s"                dừng ngay
 //                                          "f <0..100>"       đèn flash (chỉ ESP32-CAM)
 // Xe → điện thoại (notify đặc tính TEL) mỗi giây: "t <ms_uptime> <trai_duty> <phai_duty> <pin_mV> <rssi_dBm> <den_%>"
 //   pin_mV = 0 khi chưa lắp mạch đo; rssi = 0 khi chưa đọc được; den = -1 khi bo không có đèn flash.
+// ESP32-CAM (make BOARD=cam): không dùng Bluetooth; xe tự phát Wi-Fi, giao diện + video + lệnh qua cam_net.cpp.
+#include "config.h"
+#include "net.h"
+#ifndef XE_BOARD_CAM
 #include <BLE.h>
 #if __has_include(<host/ble_gap.h>)
 #include <host/ble_gap.h>   // đọc RSSI trực tiếp từ NimBLE (ESP32-C3)
@@ -13,7 +17,7 @@
 #include <esp_gap_ble_api.h>   // ESP32 thường (Bluedroid): hỏi RSSI, kết quả về qua sự kiện GAP
 volatile int8_t rssiAsync = 0;
 #endif
-#include "config.h"
+#endif
 
 struct Motor { uint8_t en, a, b; bool inv; int target; int current; };
 Motor left  = {PIN_ENA, PIN_IN1, PIN_IN2, INVERT_LEFT,  0, 0};
@@ -23,8 +27,10 @@ volatile uint32_t lastCmdMs = 0;
 bool failsafeOn = true;       // true = đang dừng vì không có lệnh
 volatile int cmdPctL = 0, cmdPctR = 0;   // % điện thoại gửi gần nhất (sau giới hạn pin)
 volatile uint32_t cmdCount = 0;          // đếm lệnh để tính lệnh/giây
+#ifndef XE_BOARD_CAM
 BLEServer bleServer;
 BLECharacteristic telChr;
+#endif
 int batMv = 0;        // điện áp pin đã lọc (mV), 0 = chưa có mạch đo
 int8_t rssi = 0;
 int flashPct = -1;    // đèn flash 0..100 %, -1 = bo không có đèn
@@ -140,6 +146,17 @@ void drawBar(size_t nConn, uint32_t rate) {
   barShown = true;
 }
 
+void logLine(const String &s) { LOG("%s", s.c_str()); }
+
+size_t connCount() {
+#ifdef XE_BOARD_CAM
+  return netClients();
+#else
+  return bleServer ? bleServer.getConnectedCount() : 0;
+#endif
+}
+
+#ifndef XE_BOARD_CAM
 void setupBle() {
   BTStatus st = BLE.begin(BLE_NAME);
   if (!st) { LOG("LỖI  khởi động BLE: %s", st.toString()); return; }
@@ -179,6 +196,7 @@ void setupBle() {
   if (!st) { LOG("LỖI  phát tín hiệu BLE: %s", st.toString()); return; }
   LOG("BLE  sẵn sàng \"%s\" — chờ điện thoại", BLE_NAME);
 }
+#endif
 
 void setupMotor(const Motor &m) {
 #ifdef MOTOR_PWM_ON_IN
@@ -208,7 +226,12 @@ void setup() {
   if (PIN_BAT >= 0) analogSetPinAttenuation(PIN_BAT, ADC_11db);   // đọc được tới ~2.5 V
   readBattery();
   if (batMv) LOG("PIN  %.2f V", batMv / 1000.0); else LOG("PIN  chưa lắp mạch đo (GPIO%d)", PIN_BAT);
+#ifdef XE_BOARD_CAM
+  netSetup();
+  setFlash(FLASH_AUTO_PCT);   // bật Wi-Fi là bật đèn
+#else
   setupBle();
+#endif
 }
 
 void loop() {
@@ -217,7 +240,7 @@ void loop() {
   // trừ không dấu sẽ ra số khổng lồ và dừng xe nhầm.
   if ((int32_t)(now - lastCmdMs) > FAILSAFE_MS && !failsafeOn) {
     failsafeOn = true;
-    if (bleServer && bleServer.getConnectedCount()) LOG("DỪNG  (mất lệnh > %d ms)", FAILSAFE_MS);
+    if (connCount()) LOG("DỪNG  (mất lệnh > %d ms)", FAILSAFE_MS);
     stopAll();
   }
 
@@ -226,7 +249,7 @@ void loop() {
   if (now - lastRateMs >= 1000) { rate = cmdCount - lastCount; lastCount = cmdCount; lastRateMs = now; }
   if (now - lastBar >= 50) {    // 20 lần/giây = đúng nhịp điện thoại gửi lệnh
     lastBar = now;
-    size_t n = bleServer ? bleServer.getConnectedCount() : 0;
+    size_t n = connCount();
     if (n) drawBar(n, rate);
     else if (barShown) { Serial.print("\r\033[2K"); barShown = false; }
   }
@@ -237,12 +260,20 @@ void loop() {
   static uint32_t lastTel = 0;
   if (now - lastTel >= 1000) {
     lastTel = now;
-    size_t nConn = bleServer ? bleServer.getConnectedCount() : 0;
+    size_t nConn = connCount();
     readBattery();
     static bool lowLogged = false, critLogged = false;
     if (batMv && batMv < BAT_LOW_MV && !lowLogged)  { lowLogged = true;  LOG("PIN  yếu %.2f V — nên sạc", batMv / 1000.0); }
     if (batCritical() && !critLogged)               { critLogged = true; LOG("PIN  cạn %.2f V → giới hạn tốc độ %d%%", batMv / 1000.0, BAT_CRIT_MAXPCT); }
     rssi = 0;
+#ifdef XE_BOARD_CAM
+    if (nConn) {
+      rssi = netRssi();
+      char buf[64];
+      snprintf(buf, sizeof buf, "t %lu %d %d %d %d %d", (unsigned long)now, left.current, right.current, batMv, rssi, flashPct);
+      netSendTel(buf);
+    }
+#else
     if (nConn) {   // getConnections() chỉ giữ RSSI lúc mới nối → hỏi NimBLE mỗi giây
       auto cs = bleServer.getConnections();
 #ifdef HAS_NIMBLE_RSSI
@@ -271,6 +302,7 @@ void loop() {
         else     LOG("TEL  điện thoại CHƯA đăng ký nhận thông số (sóng %d dBm)", rssi);
       }
     }
+#endif
     if (!nConn && (int32_t)(millis() - lastLogMs) >= LOG_IDLE_MS) {   // nhịp tim: chỉ khi lâu không có log, chứng tỏ chương trình vẫn chạy
       LOG("…    vẫn chạy · %s · pin %.2f V · sóng %d dBm", nConn ? "đã kết nối" : "chờ kết nối", batMv / 1000.0, rssi);
     }

@@ -1,2 +1,3 @@
 build/
 __pycache__/
+firmware/xe_xich/ui_gz.h

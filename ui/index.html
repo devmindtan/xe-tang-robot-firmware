@@ -50,6 +50,10 @@ main{flex:1;display:flex;align-items:stretch;justify-content:space-between;gap:1
 .set{width:min(100%,260px);display:grid;grid-template-columns:auto 1fr 3.2em;gap:10px 10px;align-items:center;font-size:13px;color:#aab}
 .set input{width:100%;accent-color:#4b8bd8}
 .set b{font:600 13px ui-monospace,monospace;color:#e8e8e8;text-align:right}
+#cam{display:block;width:100%;flex:1;min-height:0;object-fit:contain;background:#000;border-radius:14px}
+#cam[hidden]{display:none}
+.mid.video{justify-content:flex-start;gap:10px}
+.mid.video #stop{padding:12px 0;font-size:18px}
 @media (orientation:portrait){
   main{gap:8px;padding:6px 8px 12px}
   .slider{width:80px}.slider .knob{width:70px;height:70px;margin:-35px 0 0 -35px;font-size:16px}
@@ -69,6 +73,7 @@ main{flex:1;display:flex;align-items:stretch;justify-content:space-between;gap:1
 <main>
   <div class="slider" id="sl"><div class="knob">0</div><div class="tag">TRÁI</div></div>
   <div class="mid">
+    <img id="cam" hidden alt="">
     <button id="stop">DỪNG</button>
     <div class="set">
       <span>Tốc độ</span><input id="spd" type="range" min="30" max="100" value="70"><b id="spdv">70%</b>
@@ -89,10 +94,22 @@ const SVC='6e1a0001-7c3b-4f1e-9b8a-5a1d2c3e4f60', CMD='6e1a0002-7c3b-4f1e-9b8a-5
 let dev=null, cmdChr=null, busy=false, wantConn=false;
 const enc=new TextEncoder(), dec=new TextDecoder();
 const st=(t,c)=>{$('#btt').textContent=t;$('#bt').className=c||''};
-const ready=()=>cmdChr&&dev&&dev.gatt.connected;
+// Mở từ xe ESP32-CAM (http://192.168.4.1) → điều khiển qua WebSocket + xem video; còn lại dùng Bluetooth.
+const WIFI=location.hostname==='192.168.4.1';
+let ws=null;
+const ready=()=>WIFI?(ws&&ws.readyState===1):(cmdChr&&dev&&dev.gatt.connected);
+function raw(text){                       // gửi ngay (nút dừng)
+  if(!ready()) return;
+  if(WIFI){ try{ws.send(text)}catch(e){} return; }
+  cmdChr.writeValueWithoutResponse(enc.encode(text)).catch(()=>{});
+}
 let flashWant=null, flashHoldUntil=0;     // lệnh đèn chờ gửi; giữ trạng thái nút tới khi xe xác nhận
 async function send(text){
   if(!ready()||busy) return;               // không xếp hàng lệnh cũ: chỉ gửi lệnh mới nhất
+  if(WIFI){
+    try{ if(flashWant!==null){ ws.send('f '+flashWant); flashWant=null; } ws.send(text); }catch(e){}
+    return;
+  }
   busy=true;
   if(flashWant!==null){                    // lệnh đèn ưu tiên, gửi có xác nhận để không bị rơi
     const f=flashWant;
@@ -154,8 +171,23 @@ async function reconnect(){
   }
   if(wantConn){ wantConn=false; st('Kết nối xe',''); }
 }
+// ---- Wi-Fi: WebSocket tự kết nối lại; video MJPEG ở cổng 81 ----
+function wsConnect(){
+  if(ws&&ws.readyState<2) return;
+  st('Đang kết nối…','wait');
+  ws=new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen=()=>{ st('XeXich-CAM','on'); buzz(40); camStart(); };
+  ws.onmessage=e=>onTel(String(e.data));
+  ws.onclose=()=>{ L=R=0; $('#fl').hidden=true; st('Mất kết nối · thử lại','wait'); setTimeout(wsConnect,1000); };
+}
+function camStart(){
+  const c=$('#cam'); c.hidden=false; document.querySelector('.mid').classList.add('video');
+  c.onerror=()=>setTimeout(()=>{ c.src=`http://${location.hostname}:81/stream?${Date.now()}`; },2000);
+  if(!c.src) c.src=`http://${location.hostname}:81/stream`;
+}
 function useDevice(d){ dev=d; dev.addEventListener('gattserverdisconnected',onDrop); }
 $('#bt').onclick=async()=>{
+  if(WIFI){ if(!ready()) wsConnect(); return; }
   if(ready()){                             // đang kết nối → hỏi rồi ngắt
     if(!confirm('Ngắt kết nối với xe?')) return;
     wantConn=false; L=R=0; await send('s'); dev.gatt.disconnect(); return;
@@ -174,7 +206,8 @@ $('#bt').onclick=async()=>{
   }
 };
 // Chrome Android nhớ xe đã cho phép: mở trang là tự kết nối (nếu trình duyệt hỗ trợ getDevices)
-if(navigator.bluetooth&&navigator.bluetooth.getDevices){
+if(WIFI){ $('#sigS').title='Sóng Wi-Fi'; wsConnect(); }
+else if(navigator.bluetooth&&navigator.bluetooth.getDevices){
   navigator.bluetooth.getDevices().then(async ds=>{
     const d=ds.find(x=>x.name==='XeXich-Robot'); if(!d||dev) return;
     useDevice(d); wantConn=true;
@@ -214,7 +247,7 @@ slider($('#sr'),v=>R=v);
 
 $('#stop').onclick=async()=>{
   L=R=0; buzz(80);
-  if(ready()){ try{ await cmdChr.writeValueWithoutResponse(enc.encode('s')); }catch(e){} }
+  raw('s');
 };
 $('#fl').onclick=async()=>{
   if(!ready()) return;
@@ -244,6 +277,6 @@ $('#fs').onclick=async()=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden){L=R=0}});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 // Luôn mở bản mới nhất (xem sw.js)
-if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(!WIFI&&window.isSecureContext&&'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body></html>

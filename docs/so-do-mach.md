@@ -72,10 +72,13 @@ Firmware build bằng `make upload BOARD=esp32` sẽ dùng các chân dưới đ
 Motor, pin, công tắc và mạch chia áp nối giống hệt sơ đồ C3, chỉ đổi đầu dây sang ESP32.
 Không cắm dây vào D6–D11 (CMD, CLK, SD0–SD3: chân flash) và tránh D0, D2, D12, D15 (chân khởi động).
 
-## Nối dây khi dùng ESP32-CAM (AI Thinker)
+## Nối dây khi dùng ESP32-CAM (AI Thinker) — Wi-Fi + camera
 
-Nạp bằng `make upload BOARD=cam` (USB-TTL: TX→U0R, RX→U0T, 5V, GND; nối IO0–GND rồi bấm RST khi nạp).
-Firmware không bật PSRAM nên dùng được IO16. Rút jumper ENA/ENB như bình thường. Đèn flash IO4 bật tắt riêng bằng nút 🔦.
+ESP32-CAM không dùng Bluetooth: xe **tự phát Wi-Fi** `XeXich-CAM` (mật khẩu `xexich123`).
+Điện thoại vào Wi-Fi đó rồi mở **http://192.168.4.1**: video camera ở giữa, 2 cần lái hai bên, nút 🔦 bật tắt đèn.
+Đèn flash tự bật khi xe khởi động Wi-Fi (độ sáng `FLASH_AUTO_PCT` trong `config.h`).
+
+Nạp bằng `make upload BOARD=cam` (USB-TTL: TX→U0R, RX→U0T, 5V, GND; nối IO0–GND rồi bấm RST khi nạp). **Tắt pin khi nạp.**
 
 | Từ | Đến chân ESP32-CAM |
 |---|---|
@@ -83,14 +86,12 @@ Firmware không bật PSRAM nên dùng được IO16. Rút jumper ENA/ENB như b
 | L298N IN1 | IO15 |
 | L298N IN2 | IO14 |
 | L298N IN3 | U0R (GPIO3) — cắm chung với dây TX của USB-TTL khi nạp |
-| L298N IN4 | IO16 |
+| L298N IN4 | IO13 |
 | L298N ENB (đã rút jumper) | IO2 |
 | L298N +5V (giữ jumper 5V-EN) | 5V |
 | L298N GND | GND |
-| Điểm giữa mạch chia áp đo pin | IO13 |
 
+- IO16 để trống: camera cần nó cho bộ nhớ PSRAM.
+- **Không đo pin**: mọi chân đo điện áp còn trống (2, 4, 12–15) là ADC2, bị Wi-Fi chiếm. Muốn đo pin cần thêm module I2C (INA219/ADS1115).
 - ENA/ENB ở IO12/IO2 vì hai chân này ở mức thấp lúc khởi động → bánh không tự quay khi bật công tắc.
-- U0R là chân nhận của cổng nạp. Firmware chỉ dùng U0T để in log nên sau khởi động U0R thành IN3.
-  **Tắt pin khi nạp code**, vì lúc nạp tín hiệu từ USB-TTL cũng đi vào IN3.
-- Không dùng IO0 (nút nạp) và U0T (log).
 - Nếu nạp lỗi khi đã cắm dây: tắt pin, rút tạm dây IO2 và IO12 rồi nạp lại.
