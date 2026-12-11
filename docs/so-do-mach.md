@@ -76,19 +76,19 @@ Không cắm dây vào D6–D11 (CMD, CLK, SD0–SD3: chân flash) và tránh D0
 
 Nạp bằng `make upload BOARD=cam` (USB-TTL: TX→U0R, RX→U0T, 5V, GND; nối IO0–GND rồi bấm RST khi nạp).
 
-ESP32-CAM thiếu chân nên chạy **chế độ 4 dây**: **cắm lại jumper ENA và ENB** trên L298N, tốc độ điều bằng PWM thẳng trên IN.
-Nhờ vậy IO4 (đèn flash) được điều khiển riêng bằng nút 🔦 trên giao diện, và IO2 để trống.
+Firmware không bật PSRAM nên dùng được IO16. Rút jumper ENA/ENB như bình thường. Đèn flash IO4 bật tắt riêng bằng nút 🔦 trên giao diện.
 
 | Từ | Đến chân ESP32-CAM |
 |---|---|
-| L298N ENA, ENB | không nối dây — **cắm jumper** |
+| L298N ENA (đã rút jumper) | IO12 |
 | L298N IN1 | IO15 |
 | L298N IN2 | IO14 |
-| L298N IN3 | IO12 |
-| L298N IN4 | IO13 |
+| L298N IN3 | IO13 |
+| L298N IN4 | IO16 |
+| L298N ENB (đã rút jumper) | IO2 |
 | L298N +5V (giữ jumper 5V-EN) | 5V |
 | L298N GND | GND |
 
-IO14 và IO15 tự lên mức cao lúc khởi động; vì cùng một motor nên L298N hiểu là phanh → bánh không tự quay khi bật công tắc.
+ENA/ENB ở IO12/IO2 vì hai chân này ở mức thấp lúc khởi động → bánh không tự quay khi bật công tắc.
 ESP32-CAM hết chân ADC trống nên **không đo pin** (giao diện hiện "--"). Không dùng IO0, IO16 (PSRAM), U0T/U0R.
-Nếu nạp lỗi khi đã cắm dây: tắt pin, rút tạm dây IO12 rồi nạp lại.
+Nếu nạp lỗi khi đã cắm dây: tắt pin, rút tạm dây IO2 và IO12 rồi nạp lại.

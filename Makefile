@@ -2,7 +2,8 @@
 # make BOARD=esp32 → ESP32 thường (DevKit) · make BOARD=cam → ESP32-CAM (AI Thinker)
 BOARD ?= c3
 ifeq ($(BOARD),cam)
-FQBN ?= esp32:esp32:esp32cam
+# ESP32-CAM build như ESP32 thường (không bật PSRAM) → GPIO16 dùng được cho motor
+FQBN ?= esp32:esp32:esp32
 PORT ?= /dev/ttyUSB0
 EXTRA = --build-property compiler.cpp.extra_flags=-DXE_BOARD_CAM
 else ifeq ($(BOARD),esp32)
