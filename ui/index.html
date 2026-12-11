@@ -90,9 +90,14 @@ let dev=null, cmdChr=null, busy=false, wantConn=false;
 const enc=new TextEncoder(), dec=new TextDecoder();
 const st=(t,c)=>{$('#btt').textContent=t;$('#bt').className=c||''};
 const ready=()=>cmdChr&&dev&&dev.gatt.connected;
+let flashWant=null, flashHoldUntil=0;     // lệnh đèn chờ gửi; giữ trạng thái nút tới khi xe xác nhận
 async function send(text){
   if(!ready()||busy) return;               // không xếp hàng lệnh cũ: chỉ gửi lệnh mới nhất
   busy=true;
+  if(flashWant!==null){                    // lệnh đèn ưu tiên, gửi có xác nhận để không bị rơi
+    const f=flashWant;
+    try{ await cmdChr.writeValueWithResponse(enc.encode('f '+f)); if(flashWant===f) flashWant=null; }catch(e){}
+  }
   try{ await cmdChr.writeValueWithoutResponse(enc.encode(text)); }catch(e){}
   busy=false;
 }
@@ -116,7 +121,8 @@ function onTel(t){
   const p=t.trim().split(/\s+/); if(p[0]!=='t') return;
   lastTel=Date.now();
   const mv=+p[4]||0, rssi=+p[5]||0, fl=p.length>6?+p[6]:-1;
-  $('#fl').hidden=fl<0; if(fl>=0) $('#fl').classList.toggle('on',fl>0);
+  $('#fl').hidden=fl<0;
+  if(fl>=0 && flashWant===null && Date.now()>flashHoldUntil) $('#fl').classList.toggle('on',fl>0);
   const bs=$('#batS');
   if(mv>0){
     const pc=batPct(mv);
@@ -214,7 +220,7 @@ $('#fl').onclick=async()=>{
   if(!ready()) return;
   const on=!$('#fl').classList.contains('on');
   $('#fl').classList.toggle('on',on); buzz(30);
-  try{ await cmdChr.writeValueWithoutResponse(enc.encode(on?'f 100':'f 0')); }catch(e){}
+  flashWant=on?100:0; flashHoldUntil=Date.now()+2500;   // vòng gửi 20 lần/giây sẽ gửi ngay lượt sau
 };
 const showSet=()=>{$('#spdv').textContent=$('#spd').value+'%';$('#trimv').textContent=($('#trim').value>0?'+':'')+$('#trim').value};
 $('#spd').oninput=()=>{store.set('spd',$('#spd').value);showSet()};
