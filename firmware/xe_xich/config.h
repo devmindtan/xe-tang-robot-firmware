@@ -28,7 +28,7 @@
 #define PIN_ENA  25  // PWM motor trái
 #define PIN_IN1  26
 #define PIN_IN2  27
-#define PIN_IN3  18
+#define PIN_IN3  23
 #define PIN_IN4  19
 #define PIN_ENB  4   // PWM motor phải
 #define PIN_LED  2   // LED xanh trên bo DevKit
