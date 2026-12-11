@@ -9,6 +9,9 @@
 #if __has_include(<host/ble_gap.h>)
 #include <host/ble_gap.h>   // đọc RSSI trực tiếp từ NimBLE (ESP32-C3)
 #define HAS_NIMBLE_RSSI 1
+#else
+#include <esp_gap_ble_api.h>   // ESP32 thường (Bluedroid): hỏi RSSI, kết quả về qua sự kiện GAP
+volatile int8_t rssiAsync = 0;
 #endif
 #include "config.h"
 
@@ -141,6 +144,15 @@ void setupBle() {
   BTStatus st = BLE.begin(BLE_NAME);
   if (!st) { LOG("LỖI  khởi động BLE: %s", st.toString()); return; }
   BLE.setPower(BLE_TX_DBM);
+#ifndef HAS_NIMBLE_RSSI
+  BLE.setCustomGapHandler([](void *ev, void *arg) -> int {
+    if (*(esp_gap_ble_cb_event_t *)ev == ESP_GAP_BLE_READ_RSSI_COMPLETE_EVT) {
+      auto *p = (esp_ble_gap_cb_param_t *)arg;
+      if (p->read_rssi_cmpl.status == ESP_BT_STATUS_SUCCESS) rssiAsync = p->read_rssi_cmpl.rssi;
+    }
+    return 0;
+  });
+#endif
   bleServer = BLE.createServer();
   bleServer.onConnect([](BLEServer srv, const BLEConnInfo &c) {
     LOG("BLE  đã kết nối %s", c.getAddress().toString().c_str());
@@ -237,7 +249,12 @@ void loop() {
       int8_t v;
       if (!cs.empty() && ble_gap_conn_rssi(cs[0].getHandle(), &v) == 0) rssi = v;
 #else
-      if (!cs.empty()) rssi = cs[0].getRSSI();   // ESP32 thường (Bluedroid): RSSI lúc nối
+      if (!cs.empty()) {                         // gửi yêu cầu đo; số về sau vài ms, dùng số của lần trước
+        esp_bd_addr_t a;
+        cs[0].getAddress().toEspBdAddr(a);
+        esp_ble_gap_read_rssi(a);
+      }
+      rssi = rssiAsync;
 #endif
     }
     if (nConn && telChr) {

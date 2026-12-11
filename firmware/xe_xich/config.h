@@ -24,22 +24,23 @@
 #define LED_ON   LOW
 #define PIN_BAT  1   // ADC đo pin
 #elif defined(XE_BOARD_CAM)
-// ESP32-CAM (AI Thinker). Chân trống: 2, 4, 12, 13, 14, 15, 16.
+// ESP32-CAM (AI Thinker). Chân dùng: 2, 3, 4, 12, 13, 14, 15, 16.
 // GPIO16 vốn nối PSRAM: build không bật PSRAM (FQBN esp32:esp32:esp32) nên dùng được làm IN4.
-// ENA/ENB ở GPIO12/GPIO2: có điện trở kéo xuống, THẤP lúc khởi động → motor tắt khi ESP32 đang khởi động
-// (GPIO14/15 tự lên cao lúc khởi động nên chỉ làm IN). GPIO4 (đèn flash) điều khiển riêng từ điện thoại.
-// 1/3 là cổng nạp, 0 là nút nạp → không dùng. Hết chân ADC trống → không đo pin.
-// (Bo thiếu chân thì có thể bật MOTOR_PWM_ON_IN: cắm jumper ENA/ENB, PWM trên IN, chỉ cần 4 dây.)
+// GPIO3 (U0R) là chân nhận của cổng nạp; log chỉ cần TX (GPIO1) nên sau khởi động dùng làm IN3.
+//   Lúc nạp code dây USB-TTL TX cắm chung U0R với IN3 → TẮT PIN khi nạp.
+// ENA/ENB ở GPIO12/GPIO2: THẤP lúc khởi động → motor tắt khi ESP32 đang khởi động.
+// GPIO13 (ADC2, không phải chân khởi động) đo pin — ADC2 chỉ xung đột với Wi-Fi, BLE vẫn đọc được.
+// GPIO4 (đèn flash) điều khiển riêng từ điện thoại.
 #define PIN_ENA  12  // PWM motor trái
 #define PIN_IN1  15
 #define PIN_IN2  14
-#define PIN_IN3  13
+#define PIN_IN3  3   // U0R
 #define PIN_IN4  16
 #define PIN_ENB  2   // PWM motor phải
 #define PIN_FLASH 4  // đèn flash trắng trên bo
 #define PIN_LED  33  // LED đỏ nhỏ mặt sau
 #define LED_ON   LOW
-#define PIN_BAT  -1  // không đo pin
+#define PIN_BAT  13  // giữa mạch chia áp
 #else
 // ESP32 thường (DevKit V1 / WROOM-32). GPIO6–11 nối flash, 0/2/12/15 strapping → không dùng.
 #define PIN_ENA  25  // PWM motor trái

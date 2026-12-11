@@ -75,20 +75,22 @@ Không cắm dây vào D6–D11 (CMD, CLK, SD0–SD3: chân flash) và tránh D0
 ## Nối dây khi dùng ESP32-CAM (AI Thinker)
 
 Nạp bằng `make upload BOARD=cam` (USB-TTL: TX→U0R, RX→U0T, 5V, GND; nối IO0–GND rồi bấm RST khi nạp).
-
-Firmware không bật PSRAM nên dùng được IO16. Rút jumper ENA/ENB như bình thường. Đèn flash IO4 bật tắt riêng bằng nút 🔦 trên giao diện.
+Firmware không bật PSRAM nên dùng được IO16. Rút jumper ENA/ENB như bình thường. Đèn flash IO4 bật tắt riêng bằng nút 🔦.
 
 | Từ | Đến chân ESP32-CAM |
 |---|---|
 | L298N ENA (đã rút jumper) | IO12 |
 | L298N IN1 | IO15 |
 | L298N IN2 | IO14 |
-| L298N IN3 | IO13 |
+| L298N IN3 | U0R (GPIO3) — cắm chung với dây TX của USB-TTL khi nạp |
 | L298N IN4 | IO16 |
 | L298N ENB (đã rút jumper) | IO2 |
 | L298N +5V (giữ jumper 5V-EN) | 5V |
 | L298N GND | GND |
+| Điểm giữa mạch chia áp đo pin | IO13 |
 
-ENA/ENB ở IO12/IO2 vì hai chân này ở mức thấp lúc khởi động → bánh không tự quay khi bật công tắc.
-ESP32-CAM hết chân ADC trống nên **không đo pin** (giao diện hiện "--"). Không dùng IO0, IO16 (PSRAM), U0T/U0R.
-Nếu nạp lỗi khi đã cắm dây: tắt pin, rút tạm dây IO2 và IO12 rồi nạp lại.
+- ENA/ENB ở IO12/IO2 vì hai chân này ở mức thấp lúc khởi động → bánh không tự quay khi bật công tắc.
+- U0R là chân nhận của cổng nạp. Firmware chỉ dùng U0T để in log nên sau khởi động U0R thành IN3.
+  **Tắt pin khi nạp code**, vì lúc nạp tín hiệu từ USB-TTL cũng đi vào IN3.
+- Không dùng IO0 (nút nạp) và U0T (log).
+- Nếu nạp lỗi khi đã cắm dây: tắt pin, rút tạm dây IO2 và IO12 rồi nạp lại.
