@@ -11,16 +11,30 @@
 #define BLE_TX_DBM    6     // công suất phát BLE (dBm); hạ xuống nếu bo Super Mini bị lỗi sóng như Wi-Fi
 
 // ---- Chân L298N ----
-// Tránh chân strapping GPIO2/8/9 và GPIO20/21 (UART), GPIO18/19 (USB).
-// Bỏ jumper ENA/ENB trên L298N để PWM điều tốc.
+// Bỏ jumper ENA/ENB trên L298N để PWM điều tốc. Chọn bo bằng FQBN khi build (make BOARD=...).
+#if CONFIG_IDF_TARGET_ESP32C3
+// ESP32-C3 Super Mini. Tránh strapping GPIO2/8/9, UART 20/21, USB 18/19.
 #define PIN_ENA  3   // PWM motor trái
 #define PIN_IN1  4
 #define PIN_IN2  5
 #define PIN_IN3  6
 #define PIN_IN4  7
 #define PIN_ENB  10  // PWM motor phải
-
-#define PIN_LED  8   // LED xanh trên bo (mức thấp = sáng)
+#define PIN_LED  8   // LED xanh trên bo
+#define LED_ON   LOW
+#define PIN_BAT  1   // ADC đo pin
+#else
+// ESP32 thường (DevKit V1 / WROOM-32). GPIO6–11 nối flash, 0/2/12/15 strapping → không dùng.
+#define PIN_ENA  25  // PWM motor trái
+#define PIN_IN1  26
+#define PIN_IN2  27
+#define PIN_IN3  14
+#define PIN_IN4  13
+#define PIN_ENB  33  // PWM motor phải
+#define PIN_LED  2   // LED xanh trên bo DevKit
+#define LED_ON   HIGH
+#define PIN_BAT  34  // ADC1 (chỉ vào), ADC2 không dùng được khi bật sóng
+#endif
 
 // Đảo chiều nếu motor quay ngược khi lắp
 #define INVERT_LEFT   false
@@ -36,7 +50,6 @@
 // Đang lắp: R1 = 4.7k nối tiếp 2.1k (6.8k), R2 = 2.1k → 8.4 V ra 1.98 V (trong vùng ADC chính xác).
 // Khuyên dùng: tỉ lệ R1 ≈ 3 × R2, vd 100k/33k, 10k/3.3k, 6.8k/2.2k → 8.4 V ra ~2.05 V.
 // Chưa lắp mạch chia thì chân đọc ~0 V → giao diện ghi "--" và không giới hạn tốc độ.
-#define PIN_BAT        1
 #define BAT_R1         6.8f    // kΩ (4.7k + 2.1k nối tiếp; đo cả cụm điền số thật)
 #define BAT_R2         2.1f    // kΩ
 #define BAT_CAL        1.00f   // hệ số hiệu chỉnh: đo pin bằng đồng hồ, đặt = V_thật / V_xe_báo

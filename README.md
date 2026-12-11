@@ -62,3 +62,21 @@ Giao thức BLE: ghi `d <trái> <phải>` (−100..100, 20 lần/s) hoặc `s` (
 ## Cần chỉnh khi thử thật
 - `PWM_MIN` (mặc định 90/255): duty nhỏ nhất xe bắt đầu bò với xích.
 - L298N sụt ~2 V: motor nhận ~5.4 V từ pin 7.4 V — đủ cho TT (3–6 V).
+
+## Dùng ESP32 thường (DevKit V1 / WROOM-32) thay cho C3
+
+ESP32 thường không dùng được GPIO 3–10 như C3 (GPIO6–11 nối flash), nên firmware tự đổi chân khi build cho bo này:
+
+| L298N | ESP32 C3 | ESP32 thường |
+|---|---|---|
+| ENA (PWM trái) | 3 | 25 |
+| IN1 | 4 | 26 |
+| IN2 | 5 | 27 |
+| IN3 | 6 | 14 |
+| IN4 | 7 | 13 |
+| ENB (PWM phải) | 10 | 33 |
+| Đo pin (giữa chia áp) | 1 | 34 |
+| Nguồn: L298N +5V → | 5V | VIN |
+
+Nạp: `make upload BOARD=esp32` (cổng mặc định `/dev/ttyUSB0`), xem log: `make monitor BOARD=esp32`.
+Trên ESP32 thường, sóng BLE chỉ là số đo lúc mới kết nối (không cập nhật liên tục như C3).

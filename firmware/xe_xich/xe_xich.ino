@@ -1,11 +1,14 @@
-// Firmware xe xích robot — ESP32-C3 + L298N, điều khiển bằng điện thoại qua Bluetooth LE.
+// Firmware xe xích robot — ESP32-C3 (hoặc ESP32 thường) + L298N, điều khiển bằng điện thoại qua Bluetooth LE.
 // Giao diện: ui/index.html (đăng trên GitHub Pages), dùng Web Bluetooth của Chrome Android.
 // Giao thức (text, ghi vào đặc tính CMD):  "d <trai> <phai>"  mỗi giá trị -100..100 (%), ~20 lần/giây
 //                                          "s"                dừng ngay
 // Xe → điện thoại (notify đặc tính TEL) mỗi giây: "t <ms_uptime> <trai_duty> <phai_duty> <pin_mV> <rssi_dBm>"
 //   pin_mV = 0 khi chưa lắp mạch đo; rssi = 0 khi chưa đọc được.
 #include <BLE.h>
-#include <host/ble_gap.h>   // đọc RSSI trực tiếp từ NimBLE
+#if __has_include(<host/ble_gap.h>)
+#include <host/ble_gap.h>   // đọc RSSI trực tiếp từ NimBLE (ESP32-C3)
+#define HAS_NIMBLE_RSSI 1
+#endif
 #include "config.h"
 
 struct Motor { uint8_t en, a, b; bool inv; int target; int current; };
@@ -157,7 +160,7 @@ void setup() {
   delay(300);
   LOG("=== XE XÍCH khởi động · PWM %d Hz, min %d ===", PWM_FREQ, PWM_MIN);
   pinMode(PIN_LED, OUTPUT);
-  digitalWrite(PIN_LED, HIGH);
+  digitalWrite(PIN_LED, !LED_ON);
   setupMotor(left);
   setupMotor(right);
 
@@ -201,8 +204,12 @@ void loop() {
     rssi = 0;
     if (nConn) {   // getConnections() chỉ giữ RSSI lúc mới nối → hỏi NimBLE mỗi giây
       auto cs = bleServer.getConnections();
+#ifdef HAS_NIMBLE_RSSI
       int8_t v;
       if (!cs.empty() && ble_gap_conn_rssi(cs[0].getHandle(), &v) == 0) rssi = v;
+#else
+      if (!cs.empty()) rssi = cs[0].getRSSI();   // ESP32 thường (Bluedroid): RSSI lúc nối
+#endif
     }
     if (nConn && telChr) {
       char buf[48];
@@ -221,6 +228,6 @@ void loop() {
     if (!nConn && (int32_t)(millis() - lastLogMs) >= LOG_IDLE_MS) {   // nhịp tim: chỉ khi lâu không có log, chứng tỏ chương trình vẫn chạy
       LOG("…    vẫn chạy · %s · pin %.2f V · sóng %d dBm", nConn ? "đã kết nối" : "chờ kết nối", batMv / 1000.0, rssi);
     }
-    digitalWrite(PIN_LED, nConn ? LOW : !digitalRead(PIN_LED)); // nháy = chờ kết nối
+    digitalWrite(PIN_LED, nConn ? LED_ON : !digitalRead(PIN_LED)); // nháy = chờ kết nối
   }
 }
