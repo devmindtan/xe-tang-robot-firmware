@@ -52,3 +52,22 @@ L298N sụt ~2 V: motor nhận ~5.4 V, đủ cho motor TT (3–6 V).
 
 Không xả pin dưới 6.0 V (3.0 V/cell). Khi đã lắp mạch đo pin, xe tự giới hạn tốc độ dưới 6.4 V.
 Vị trí lắp mạch trên thân xe: repo `forma-designs`, `products/xe-tang-robot`.
+
+## Nối dây khi dùng ESP32 thường (DevKit V1 / WROOM-32)
+
+Firmware build bằng `make upload BOARD=esp32` sẽ dùng các chân dưới đây (khác với C3).
+
+| Từ | Đến chân ESP32 thường |
+|---|---|
+| L298N ENA (đã rút jumper) | D25 |
+| L298N IN1 | D26 |
+| L298N IN2 | D27 |
+| L298N IN3 | D14 |
+| L298N IN4 | D13 |
+| L298N ENB (đã rút jumper) | D33 |
+| L298N +5V (giữ jumper 5V-EN) | VIN |
+| L298N GND | GND |
+| Điểm giữa mạch chia áp (giữa 2.1k trên và 2.1k dưới) | D34 |
+
+Motor, pin, công tắc và mạch chia áp nối giống hệt sơ đồ C3, chỉ đổi đầu dây sang ESP32.
+Không cắm dây vào D6–D11 (CMD, CLK, SD0–SD3: chân flash) và tránh D0, D2, D12, D15 (chân khởi động).
