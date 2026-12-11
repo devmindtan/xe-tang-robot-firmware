@@ -59,10 +59,15 @@ body.video main{padding:0}
 body.video .slider{z-index:1;margin:10px;background:#1b1f2455;border-color:#ffffff22;backdrop-filter:blur(2px)}
 body.video .slider::before{border-top-color:#ffffff33}
 body.video .slider .knob{background:#4b8bd8cc}
-body.video .mid{z-index:1;justify-content:flex-end;gap:8px;padding-bottom:10px;pointer-events:none}
+/* Hàng dưới: nút dừng tròn nằm cạnh ô cài đặt, sát mép dưới → giữa video để trống */
+body.video .mid{z-index:1;flex-direction:row;align-items:flex-end;justify-content:center;gap:10px;padding-bottom:10px;pointer-events:none}
 body.video .mid>*{pointer-events:auto}
-body.video #stop{width:min(100%,150px);padding:10px 0;font-size:17px;background:#b3342ecc;border-radius:14px}
-body.video .set{width:min(100%,240px);padding:8px 12px;border-radius:12px;background:#121417aa;gap:6px 8px;font-size:12px}
+body.video #stop{flex:none;width:68px;height:68px;padding:0;border-radius:50%;font-size:11px;font-weight:800;letter-spacing:.5px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  background:radial-gradient(circle at 50% 35%,#e0534bee,#a3261fee);border:3px solid #ffffffcc;box-shadow:0 3px 12px #000c}
+body.video #stop::before{content:"";width:18px;height:18px;border-radius:3px;background:#fff}
+body.video #stop:active{transform:scale(.92);filter:brightness(1.15)}
+body.video .set{width:min(100%,230px);padding:8px 12px;border-radius:12px;background:#121417aa;gap:6px 8px;font-size:12px}
 @media (orientation:portrait){
   main{gap:8px;padding:6px 8px 12px}
   .slider{width:80px}.slider .knob{width:70px;height:70px;margin:-35px 0 0 -35px;font-size:16px}
