@@ -74,7 +74,7 @@ ESP32 thường không dùng được GPIO 3–10 như C3 (GPIO6–11 nối flas
 | IN2 | 5 | 27 |
 | IN3 | 6 | 14 |
 | IN4 | 7 | 13 |
-| ENB (PWM phải) | 10 | 33 |
+| ENB (PWM phải) | 10 | 4 |
 | Đo pin (giữa chia áp) | 1 | 34 |
 | Nguồn: L298N +5V → | 5V | VIN |
 

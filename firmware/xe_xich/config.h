@@ -30,7 +30,7 @@
 #define PIN_IN2  27
 #define PIN_IN3  14
 #define PIN_IN4  13
-#define PIN_ENB  33  // PWM motor phải
+#define PIN_ENB  4   // PWM motor phải
 #define PIN_LED  2   // LED xanh trên bo DevKit
 #define LED_ON   HIGH
 #define PIN_BAT  34  // ADC1 (chỉ vào), ADC2 không dùng được khi bật sóng

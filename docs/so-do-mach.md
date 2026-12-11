@@ -64,7 +64,7 @@ Firmware build bằng `make upload BOARD=esp32` sẽ dùng các chân dưới đ
 | L298N IN2 | D27 |
 | L298N IN3 | D14 |
 | L298N IN4 | D13 |
-| L298N ENB (đã rút jumper) | D33 |
+| L298N ENB (đã rút jumper) | D4 |
 | L298N +5V (giữ jumper 5V-EN) | VIN |
 | L298N GND | GND |
 | Điểm giữa mạch chia áp (giữa 2.1k trên và 2.1k dưới) | D34 |
