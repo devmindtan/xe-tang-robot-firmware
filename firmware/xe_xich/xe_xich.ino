@@ -110,10 +110,13 @@ void bar(char *out, int pct) {
 }
 
 void drawBar(size_t nConn, uint32_t rate) {
-  static char bl[80], br[80];
+  static char bl[80], br[80], line[256], last[256];
   bar(bl, cmdPctL); bar(br, cmdPctR);
-  Serial.printf("\r\033[2K  TRÁI %s %+4d%%   PHẢI %s %+4d%%   %2lu lệnh/s  sóng %d dBm",
-                bl, cmdPctL, br, cmdPctR, (unsigned long)rate, rssi);
+  snprintf(line, sizeof line, "  TRÁI %s %+4d%%   PHẢI %s %+4d%%   %2lu lệnh/s  sóng %d dBm",
+           bl, cmdPctL, br, cmdPctR, (unsigned long)rate, rssi);
+  if (barShown && strcmp(line, last) == 0) return;   // không đổi → không vẽ lại (đỡ nhấp nháy)
+  strcpy(last, line);
+  Serial.printf("\r%s\033[K", line);   // ghi đè tại chỗ rồi xoá phần thừa, không xoá cả dòng trước
   barShown = true;
 }
 
