@@ -71,3 +71,21 @@ Firmware build bằng `make upload BOARD=esp32` sẽ dùng các chân dưới đ
 
 Motor, pin, công tắc và mạch chia áp nối giống hệt sơ đồ C3, chỉ đổi đầu dây sang ESP32.
 Không cắm dây vào D6–D11 (CMD, CLK, SD0–SD3: chân flash) và tránh D0, D2, D12, D15 (chân khởi động).
+
+## Nối dây khi dùng ESP32-CAM (AI Thinker)
+
+Nạp bằng `make upload BOARD=cam` (qua đế nạp ESP32-CAM-MB hoặc USB-TTL, cổng `/dev/ttyUSB0`).
+
+| Từ | Đến chân ESP32-CAM |
+|---|---|
+| L298N ENA (đã rút jumper) | IO14 |
+| L298N IN1 | IO15 |
+| L298N IN2 | IO13 |
+| L298N IN3 | IO2 |
+| L298N IN4 | IO4 (đèn flash sáng khi motor phải lùi) |
+| L298N ENB (đã rút jumper) | IO12 |
+| L298N +5V (giữ jumper 5V-EN) | 5V |
+| L298N GND | GND |
+
+ESP32-CAM hết chân trống nên **không đo pin** (giao diện hiện "--"). Không dùng IO0 (nút nạp), IO16 (PSRAM), U0T/U0R (cổng nạp).
+Nếu nạp lỗi khi đã cắm dây: tắt pin, rút tạm dây IO2 và IO12 rồi nạp lại.

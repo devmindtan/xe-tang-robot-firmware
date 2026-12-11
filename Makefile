@@ -1,7 +1,11 @@
 # arduino-cli: ~/.local/bin/arduino-cli · core esp32:esp32 (≥ 4.0, thư viện BLE có sẵn)
-# make BOARD=esp32 → ESP32 thường (DevKit, cổng thường là /dev/ttyUSB0)
+# make BOARD=esp32 → ESP32 thường (DevKit) · make BOARD=cam → ESP32-CAM (AI Thinker)
 BOARD ?= c3
-ifeq ($(BOARD),esp32)
+ifeq ($(BOARD),cam)
+FQBN ?= esp32:esp32:esp32cam
+PORT ?= /dev/ttyUSB0
+EXTRA = --build-property compiler.cpp.extra_flags=-DXE_BOARD_CAM
+else ifeq ($(BOARD),esp32)
 FQBN ?= esp32:esp32:esp32
 PORT ?= /dev/ttyUSB0
 else
@@ -11,7 +15,7 @@ endif
 SKETCH = firmware/xe_xich
 
 build:
-	limited arduino-cli compile --fqbn $(FQBN) --jobs 7 --output-dir build/$(BOARD) $(SKETCH)
+	limited arduino-cli compile --fqbn $(FQBN) --jobs 7 $(EXTRA) --output-dir build/$(BOARD) $(SKETCH)
 upload: build
 	arduino-cli upload --fqbn $(FQBN) -p $(PORT) --input-dir build/$(BOARD) $(SKETCH)
 preview:

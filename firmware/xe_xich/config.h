@@ -23,6 +23,19 @@
 #define PIN_LED  8   // LED xanh trên bo
 #define LED_ON   LOW
 #define PIN_BAT  1   // ADC đo pin
+#elif defined(XE_BOARD_CAM)
+// ESP32-CAM (AI Thinker). Camera chiếm gần hết chân; còn trống: 2, 4, 12, 13, 14, 15.
+// GPIO4 cũng nối đèn flash trắng → dùng làm IN4 (đèn sáng khi motor phải lùi).
+// GPIO16 là PSRAM, 1/3 là cổng nạp → không dùng. Hết chân ADC trống → không đo pin.
+#define PIN_ENA  14  // PWM motor trái
+#define PIN_IN1  15
+#define PIN_IN2  13
+#define PIN_IN3  2
+#define PIN_IN4  4
+#define PIN_ENB  12  // PWM motor phải
+#define PIN_LED  33  // LED đỏ nhỏ mặt sau
+#define LED_ON   LOW
+#define PIN_BAT  -1  // không đo pin
 #else
 // ESP32 thường (DevKit V1 / WROOM-32). GPIO6–11 nối flash, 0/2/12/15 strapping → không dùng.
 #define PIN_ENA  25  // PWM motor trái

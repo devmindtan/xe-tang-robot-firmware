@@ -26,6 +26,7 @@ int8_t rssi = 0;      // sóng BLE của điện thoại đang nối (dBm)
 
 // Đọc pin: trung bình 16 mẫu, lọc trượt để bỏ dao động khi motor kéo
 void readBattery() {
+  if (PIN_BAT < 0) { batMv = 0; return; }   // bo không có chân đo pin
   uint32_t sum = 0;
   for (int i = 0; i < 16; i++) sum += analogReadMilliVolts(PIN_BAT);
   float mv = sum / 16.0f * (BAT_R1 + BAT_R2) / BAT_R2 * BAT_CAL;
@@ -167,7 +168,7 @@ void setup() {
   setupMotor(left);
   setupMotor(right);
 
-  analogSetPinAttenuation(PIN_BAT, ADC_11db);   // đọc được tới ~2.5 V
+  if (PIN_BAT >= 0) analogSetPinAttenuation(PIN_BAT, ADC_11db);   // đọc được tới ~2.5 V
   readBattery();
   if (batMv) LOG("PIN  %.2f V", batMv / 1000.0); else LOG("PIN  chưa lắp mạch đo (GPIO%d)", PIN_BAT);
   setupBle();
