@@ -78,6 +78,8 @@ ESP32-CAM không dùng Bluetooth: xe **tự phát Wi-Fi** `XeXich-CAM` (mật kh
 Điện thoại vào Wi-Fi đó rồi mở **http://192.168.4.1**: video camera ở giữa, 2 cần lái hai bên, nút 🔦 bật tắt đèn.
 Đèn flash tự bật khi xe khởi động Wi-Fi (độ sáng `FLASH_AUTO_PCT` trong `config.h`).
 
+![Sơ đồ ESP32-CAM](so-do-mach-cam.svg)
+
 Nạp bằng `make upload BOARD=cam` (USB-TTL: TX→U0R, RX→U0T, 5V, GND; nối IO0–GND rồi bấm RST khi nạp). **Tắt pin khi nạp.**
 
 | Từ | Đến chân ESP32-CAM |
