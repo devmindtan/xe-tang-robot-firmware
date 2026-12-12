@@ -38,6 +38,7 @@
 #define PIN_IN4  14  //                 (IN2)
 #define PIN_ENB  12  // PWM motor phải  (chân ENA của L298N)
 #define INVERT_LEFT  true
+#define INVERT_RIGHT true
 #define PIN_FLASH 4  // đèn flash trắng trên bo
 #define FLASH_AUTO_PCT 100   // độ sáng đèn khi bật Wi-Fi (0 = tắt); đèn nóng, có thể hạ xuống 30–50
 #define PIN_LED  33  // LED đỏ nhỏ mặt sau
