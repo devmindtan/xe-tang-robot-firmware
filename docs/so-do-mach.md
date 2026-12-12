@@ -91,6 +91,19 @@ Nạp bằng `make upload BOARD=cam` (USB-TTL: TX→U0R, RX→U0T, 5V, GND; nố
 | L298N +5V (giữ jumper 5V-EN) | 5V |
 | L298N GND | GND |
 
+Nguồn và các chân để trống:
+
+| Dây / chân | Nối vào |
+|---|---|
+| Pin (+) → công tắc | L298N +12V |
+| Pin (−) | L298N GND (chung ốc với dây GND sang CAM) |
+| Motor trái | L298N OUT3 / OUT4 |
+| Motor phải | L298N OUT1 / OUT2 |
+| U0T (GPIO1) | **để trống** — đường log khi nạp, không dùng đo pin |
+| IO16 | **để trống** — PSRAM của camera |
+| IO4 | không cắm — đèn flash trên bo |
+| Điện trở chia áp đo pin | **không cần lắp** trên bản CAM |
+
 - IO16 để trống: camera cần nó cho bộ nhớ PSRAM.
 - **Không đo pin**: mọi chân đo điện áp còn trống (2, 4, 12–15) là ADC2, bị Wi-Fi chiếm. Muốn đo pin cần thêm module I2C (INA219/ADS1115).
 - ENA/ENB ở IO12/IO2 vì hai chân này ở mức thấp lúc khởi động → bánh không tự quay khi bật công tắc.
