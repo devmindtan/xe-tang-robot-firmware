@@ -29,12 +29,15 @@
 // GPIO3 (U0R) là chân nhận cổng nạp; log chỉ cần TX nên sau khởi động dùng làm IN3 → TẮT PIN khi nạp.
 // ENA/ENB ở GPIO12/GPIO2: THẤP lúc khởi động → bánh không tự quay khi bật công tắc.
 // Không đo pin: các chân ADC còn trống đều là ADC2, bị Wi-Fi chiếm.
-#define PIN_ENA  12  // PWM motor trái
-#define PIN_IN1  15
-#define PIN_IN2  14
-#define PIN_IN3  3   // U0R
-#define PIN_IN4  13
-#define PIN_ENB  2   // PWM motor phải
+// Dây giữ nguyên (ENA→12, IN1→15, IN2→14, IN3→U0R, IN4→13, ENB→2), nhưng motor trái thực tế
+// nằm ở OUT3/OUT4 nên code lấy nhóm ENB/IN3/IN4 làm bên trái và đảo chiều bên trái.
+#define PIN_ENA  2   // PWM motor trái  (chân ENB của L298N)
+#define PIN_IN1  3   // U0R             (IN3)
+#define PIN_IN2  13  //                 (IN4)
+#define PIN_IN3  15  //                 (IN1)
+#define PIN_IN4  14  //                 (IN2)
+#define PIN_ENB  12  // PWM motor phải  (chân ENA của L298N)
+#define INVERT_LEFT  true
 #define PIN_FLASH 4  // đèn flash trắng trên bo
 #define FLASH_AUTO_PCT 100   // độ sáng đèn khi bật Wi-Fi (0 = tắt); đèn nóng, có thể hạ xuống 30–50
 #define PIN_LED  33  // LED đỏ nhỏ mặt sau
@@ -64,8 +67,12 @@
 #endif
 
 // Đảo chiều nếu motor quay ngược khi lắp
+#ifndef INVERT_LEFT
 #define INVERT_LEFT   false
+#endif
+#ifndef INVERT_RIGHT
 #define INVERT_RIGHT  false
+#endif
 
 // ---- PWM ----
 #define PWM_FREQ   1000   // Hz — L298N chạy tốt ở 1–2 kHz
