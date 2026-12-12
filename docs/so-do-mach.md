@@ -85,8 +85,8 @@ Nạp bằng `make upload BOARD=cam` (USB-TTL: TX→U0R, RX→U0T, 5V, GND; nố
 | L298N ENA (đã rút jumper) | IO12 |
 | L298N IN1 | IO15 |
 | L298N IN2 | IO14 |
-| L298N IN3 | U0R (GPIO3) — cắm chung với dây TX của USB-TTL khi nạp |
-| L298N IN4 | IO13 |
+| L298N IN3 | IO13 |
+| L298N IN4 | U0R (GPIO3) — cắm chung với dây TX của USB-TTL khi nạp |
 | L298N ENB (đã rút jumper) | IO2 |
 | L298N +5V (giữ jumper 5V-EN) | 5V |
 | L298N GND | GND |

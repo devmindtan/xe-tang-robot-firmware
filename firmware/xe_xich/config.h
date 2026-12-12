@@ -29,11 +29,11 @@
 // GPIO3 (U0R) là chân nhận cổng nạp; log chỉ cần TX nên sau khởi động dùng làm IN3 → TẮT PIN khi nạp.
 // ENA/ENB ở GPIO12/GPIO2: THẤP lúc khởi động → bánh không tự quay khi bật công tắc.
 // Không đo pin: các chân ADC còn trống đều là ADC2, bị Wi-Fi chiếm.
-// Dây giữ nguyên (ENA→12, IN1→15, IN2→14, IN3→U0R, IN4→13, ENB→2), nhưng motor trái thực tế
-// nằm ở OUT3/OUT4 nên code lấy nhóm ENB/IN3/IN4 làm bên trái và đảo chiều bên trái.
+// Dây chốt: ENA→12, IN1→15, IN2→14, IN3→13, IN4→U0R, ENB→2. Motor trái nằm ở OUT3/OUT4
+// nên code lấy nhóm ENB/IN3/IN4 làm bên trái; chiều quay đã kiểm tra đúng trên xe.
 #define PIN_ENA  2   // PWM motor trái  (chân ENB của L298N)
-#define PIN_IN1  3   // U0R             (IN3)
-#define PIN_IN2  13  //                 (IN4)
+#define PIN_IN1  3   // U0R             (IN4)
+#define PIN_IN2  13  //                 (IN3)
 #define PIN_IN3  15  //                 (IN1)
 #define PIN_IN4  14  //                 (IN2)
 #define PIN_ENB  12  // PWM motor phải  (chân ENA của L298N)
