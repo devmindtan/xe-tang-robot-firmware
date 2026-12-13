@@ -213,7 +213,7 @@ function wsConnect(){
 // Video: mở lại khi lỗi, khi kết nối lại, và khi xe báo số khung hình đứng yên (video treo)
 // Tải từng ảnh JPEG liên tục (/jpg) thay vì MJPEG: Chrome hay treo luồng MJPEG dài, ảnh đơn thì không.
 let camFrames=-1, camStill=0, camRun=0;
-function camReload(){ camStill=0; const id=++camRun; camLoop(id); }
+function camReload(){ camStill=0; const id=++camRun; camLoop(id); setTimeout(()=>camLoop(id),120); }  // 2 luồng tải gối nhau → bớt khoảng chờ mạng
 async function camLoop(id){
   const c=$('#cam');
   while(id===camRun){

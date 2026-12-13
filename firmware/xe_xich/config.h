@@ -63,8 +63,8 @@
 #define WIFI_PASS    "xexich123"   // ít nhất 8 ký tự
 #define WIFI_CHANNEL 6
 // Camera: FRAMESIZE_QVGA 320×240 (mượt), FRAMESIZE_VGA 640×480 (nét, giật hơn)
-#define CAM_FRAME    FRAMESIZE_VGA
-#define CAM_QUALITY  14    // 10 = nét/nặng … 30 = mờ/nhẹ
+#define CAM_FRAME    FRAMESIZE_CIF   // 400×296: cân bằng nét / mượt
+#define CAM_QUALITY  15    // 10 = nét/nặng … 30 = mờ/nhẹ
 #define CAM_VFLIP    0     // lật dọc nếu hình bị ngược
 #define CAM_HMIRROR  0
 #else
