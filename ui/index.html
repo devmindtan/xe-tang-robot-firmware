@@ -212,17 +212,19 @@ function wsConnect(){
 }
 // Video: mở lại khi lỗi, khi kết nối lại, và khi xe báo số khung hình đứng yên (video treo)
 // Tải từng ảnh JPEG liên tục (/jpg) thay vì MJPEG: Chrome hay treo luồng MJPEG dài, ảnh đơn thì không.
-let camFrames=-1, camStill=0, camRun=0;
+let camFrames=-1, camStill=0, camRun=0; let camSeq=0, camShown=0;
 function camReload(){ camStill=0; const id=++camRun; camLoop(id); setTimeout(()=>camLoop(id),120); }  // 2 luồng tải gối nhau → bớt khoảng chờ mạng
 async function camLoop(id){
   const c=$('#cam');
   while(id===camRun){
     if(document.hidden){ await new Promise(r=>setTimeout(r,500)); continue; }
     try{
+      const seq=++camSeq;
       const ac=new AbortController(), to=setTimeout(()=>ac.abort(),3000);
       const r=await fetch(`http://${location.hostname}:81/jpg?${Date.now()}`,{cache:'no-store',signal:ac.signal});
       const b=await r.blob(); clearTimeout(to);
-      if(!r.ok||id!==camRun) continue;
+      if(!r.ok||id!==camRun||seq<camShown) continue;   // ảnh về trễ hơn ảnh đã hiện → bỏ
+      camShown=seq;
       const u=URL.createObjectURL(b), old=c.src;
       c.src=u; if(old.startsWith('blob:')) URL.revokeObjectURL(old);
     }catch(e){ await new Promise(r=>setTimeout(r,1000)); }
