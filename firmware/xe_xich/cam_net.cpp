@@ -8,6 +8,7 @@
 #ifdef XE_BOARD_CAM
 #include <Arduino.h>
 #include <WiFi.h>
+#include <NetworkServer.h>
 #include <esp_wifi.h>
 #include <esp_http_server.h>
 #include <esp_camera.h>
@@ -15,11 +16,10 @@
 #include "net.h"
 #include "ui_gz.h"
 
-static httpd_handle_t web = nullptr, cam = nullptr;
+static httpd_handle_t web = nullptr;
 static volatile int wsFd = -1;
 static bool camOk = false;
 static volatile uint32_t frames = 0;
-static volatile uint32_t streamGen = 0;   // phiên video mới → phiên cũ tự thoát
 
 // ---- Camera AI Thinker ----
 static bool camInit() {
@@ -44,44 +44,51 @@ static bool camInit() {
   return true;
 }
 
-// ---- Video MJPEG (server riêng cổng 81 để không chặn lệnh lái) ----
-static esp_err_t streamHandler(httpd_req_t *req) {
-  static const char *BOUND = "\r\n--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n";
-  httpd_resp_set_type(req, "multipart/x-mixed-replace;boundary=frame");
-  httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
-  uint32_t gen = ++streamGen;
-  logLine("CAM  bắt đầu phát video");
-  char hdr[96];
+// ---- Video MJPEG: task riêng, cổng 81, chỉ 1 người xem ----
+// Không dùng esp_http_server cho video: nó chỉ có 1 task, 1 kết nối chết là mọi yêu cầu video phải xếp hàng.
+// Ở đây kết nối mới luôn thay kết nối cũ → điện thoại tải lại trang là có hình ngay.
+static void camTask(void *) {
+  static const char HDR[] =
+    "HTTP/1.1 200 OK\r\nContent-Type: multipart/x-mixed-replace;boundary=frame\r\n"
+    "Access-Control-Allow-Origin: *\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
+  NetworkServer srv(81);
+  srv.begin(); srv.setNoDelay(true);
+  NetworkClient cli;
+  char part[96];
   int miss = 0;
-  while (gen == streamGen) {
+  for (;;) {
+    NetworkClient n = srv.accept();
+    if (n) {
+      n.setTimeout(1);
+      String req = n.readStringUntil('\n');
+      uint32_t t0 = millis();                       // bỏ phần header còn lại
+      while (millis() - t0 < 300) { String l = n.readStringUntil('\n'); if (l.length() <= 1) break; }
+      if (req.indexOf("/stream") < 0) { n.print("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n"); n.stop(); }
+      else {
+        if (cli) { cli.stop(); logLine("CAM  người xem mới thay kết nối cũ"); }
+        cli = n; cli.setNoDelay(true); cli.setTimeout(2);
+        cli.print(HDR);
+        logLine("CAM  bắt đầu phát video");
+      }
+    }
+    if (!cli || !cli.connected()) {
+      if (cli) { cli.stop(); cli = NetworkClient(); logLine("CAM  dừng phát video"); }
+      delay(20); continue;
+    }
     camera_fb_t *fb = esp_camera_fb_get();
     if (!fb) {
-      if (++miss > 20) { logLine("LỖI  camera không ra hình → khởi động lại camera"); esp_camera_deinit(); camOk = camInit(); miss = 0; if (!camOk) break; }
+      if (++miss > 20) { logLine("LỖI  camera không ra hình → khởi động lại camera"); esp_camera_deinit(); camOk = camInit(); miss = 0; }
       delay(50); continue;
     }
     miss = 0;
-    int n = snprintf(hdr, sizeof hdr, BOUND, (unsigned)fb->len);
-    esp_err_t r = httpd_resp_send_chunk(req, hdr, n);
-    if (r == ESP_OK) r = httpd_resp_send_chunk(req, (const char *)fb->buf, fb->len);
+    int h = snprintf(part, sizeof part, "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n", (unsigned)fb->len);
+    bool ok = cli.write((const uint8_t *)part, h) == (size_t)h
+           && cli.write(fb->buf, fb->len) == fb->len
+           && cli.write((const uint8_t *)"\r\n", 2) == 2;
     esp_camera_fb_return(fb);
-    if (r != ESP_OK) break;
-    frames++;   // điện thoại đóng trang
+    if (ok) frames++;
+    else { cli.stop(); cli = NetworkClient(); logLine("CAM  mất người xem"); }
   }
-  logLine("CAM  dừng phát video");
-  return ESP_OK;
-}
-
-// ---- Ảnh đơn: UI tải liên tục từng khung (ổn định trên Chrome hơn MJPEG) ----
-static esp_err_t jpgHandler(httpd_req_t *req) {
-  camera_fb_t *fb = esp_camera_fb_get();
-  if (!fb) { httpd_resp_send_500(req); return ESP_FAIL; }
-  httpd_resp_set_type(req, "image/jpeg");
-  httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
-  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-  esp_err_t r = httpd_resp_send(req, (const char *)fb->buf, fb->len);
-  esp_camera_fb_return(fb);
-  if (r == ESP_OK) frames++;
-  return r;
 }
 
 // ---- Giao diện ----
@@ -190,17 +197,6 @@ void netSetup() {
     httpd_register_uri_handler(web, &ws);
   } else logLine("LỖI  không mở được web server cổng 80");
 
-  if (camOk) {
-    httpd_config_t c2 = HTTPD_DEFAULT_CONFIG();
-    c2.server_port = 81; c2.ctrl_port = 32769;
-    c2.send_wait_timeout = 2;   // điện thoại tắt màn hình/mất sóng → thoát nhanh, không treo cổng video
-    c2.lru_purge_enable = true;
-    if (httpd_start(&cam, &c2) == ESP_OK) {
-      httpd_uri_t st = {}; st.uri = "/stream"; st.method = HTTP_GET; st.handler = streamHandler;
-      httpd_register_uri_handler(cam, &st);
-      httpd_uri_t jp = {}; jp.uri = "/jpg"; jp.method = HTTP_GET; jp.handler = jpgHandler;
-      httpd_register_uri_handler(cam, &jp);
-    }
-  }
+  if (camOk) xTaskCreatePinnedToCore(camTask, "cam", 6144, nullptr, 1, nullptr, 0);
 }
 #endif
