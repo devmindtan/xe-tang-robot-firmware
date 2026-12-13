@@ -71,6 +71,19 @@ static esp_err_t streamHandler(httpd_req_t *req) {
   return ESP_OK;
 }
 
+// ---- Ảnh đơn: UI tải liên tục từng khung (ổn định trên Chrome hơn MJPEG) ----
+static esp_err_t jpgHandler(httpd_req_t *req) {
+  camera_fb_t *fb = esp_camera_fb_get();
+  if (!fb) { httpd_resp_send_500(req); return ESP_FAIL; }
+  httpd_resp_set_type(req, "image/jpeg");
+  httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  esp_err_t r = httpd_resp_send(req, (const char *)fb->buf, fb->len);
+  esp_camera_fb_return(fb);
+  if (r == ESP_OK) frames++;
+  return r;
+}
+
 // ---- Giao diện ----
 static esp_err_t indexHandler(httpd_req_t *req) {
   httpd_resp_set_type(req, "text/html; charset=utf-8");
@@ -185,6 +198,8 @@ void netSetup() {
     if (httpd_start(&cam, &c2) == ESP_OK) {
       httpd_uri_t st = {}; st.uri = "/stream"; st.method = HTTP_GET; st.handler = streamHandler;
       httpd_register_uri_handler(cam, &st);
+      httpd_uri_t jp = {}; jp.uri = "/jpg"; jp.method = HTTP_GET; jp.handler = jpgHandler;
+      httpd_register_uri_handler(cam, &jp);
     }
   }
 }
