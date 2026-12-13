@@ -113,7 +113,8 @@ let dev=null, cmdChr=null, busy=false, wantConn=false;
 const enc=new TextEncoder(), dec=new TextDecoder();
 const st=(t,c)=>{$('#btt').textContent=t;$('#bt').className=c||''};
 // Mở từ xe ESP32-CAM (http://192.168.4.1) → điều khiển qua WebSocket + xem video; còn lại dùng Bluetooth.
-const WIFI=location.hostname==='192.168.4.1';
+// Trang do chính xe phục vụ (Wi-Fi riêng 192.168.4.1, hoặc IP/xexich.local trong Wi-Fi nhà) → Wi-Fi; còn lại (GitHub Pages https) → Bluetooth
+const WIFI=location.protocol==='http:'&&!/^(localhost|127\.)/.test(location.hostname);
 let ws=null;
 const ready=()=>WIFI?(ws&&ws.readyState===1):(cmdChr&&dev&&dev.gatt.connected);
 function raw(text){                       // gửi ngay (nút dừng)
@@ -165,6 +166,7 @@ function onTel(t){
   const p=t.trim().split(/\s+/); if(p[0]!=='t') return;
   lastTel=Date.now();
   const mv=+p[4]||0, rssi=+p[5]||0, fl=p.length>6?+p[6]:-1;
+  if(WIFI&&p.length>8) camWatch(+p[8]);
   if(p.length>7 && lockWant===null && Date.now()>lockHoldUntil) showLock(p[7]==='1');
   $('#fl').hidden=fl<0;
   if(fl>=0 && flashWant===null && Date.now()>flashHoldUntil) $('#fl').classList.toggle('on',fl>0);
@@ -204,15 +206,23 @@ function wsConnect(){
   if(ws&&ws.readyState<2) return;
   st('Đang kết nối…','wait');
   ws=new WebSocket(`ws://${location.host}/ws`);
-  ws.onopen=()=>{ st('XeXich-CAM','on'); buzz(40); camStart(); };
+  ws.onopen=()=>{ st(location.hostname==='192.168.4.1'?'XeXich-CAM':'Wi-Fi nhà','on'); buzz(40); camStart(); };
   ws.onmessage=e=>onTel(String(e.data));
   ws.onclose=()=>{ L=R=0; $('#fl').hidden=true; st('Mất kết nối · thử lại','wait'); setTimeout(wsConnect,1000); };
 }
+// Video: mở lại khi lỗi, khi kết nối lại, và khi xe báo số khung hình đứng yên (video treo)
+let camFrames=-1, camStill=0;
+function camReload(){ $('#cam').src=`http://${location.hostname}:81/stream?${Date.now()}`; camStill=0; }
 function camStart(){
   const c=$('#cam'); c.hidden=false; document.body.classList.add('video');
-  c.onerror=()=>setTimeout(()=>{ c.src=`http://${location.hostname}:81/stream?${Date.now()}`; },2000);
-  if(!c.src) c.src=`http://${location.hostname}:81/stream`;
+  c.onerror=()=>setTimeout(camReload,2000);
+  camReload();
 }
+function camWatch(n){
+  if(n===camFrames){ if(++camStill>=4) camReload(); } else camStill=0;
+  camFrames=n;
+}
+document.addEventListener('visibilitychange',()=>{ if(WIFI&&!document.hidden&&ready()) camReload(); });
 function useDevice(d){ dev=d; dev.addEventListener('gattserverdisconnected',onDrop); }
 $('#bt').onclick=async()=>{
   if(WIFI){ if(!ready()) wsConnect(); return; }

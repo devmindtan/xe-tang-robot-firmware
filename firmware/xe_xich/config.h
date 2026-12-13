@@ -45,7 +45,20 @@
 #define LED_ON   LOW
 #define PIN_BAT  -1  // không đo pin
 
-// Wi-Fi xe tự phát: điện thoại vào mạng này rồi mở http://192.168.4.1
+// Wi-Fi — 2 cách dùng:
+//  1) Xe tự phát Wi-Fi (luôn có): điện thoại vào "XeXich-CAM" rồi mở http://192.168.4.1
+//  2) Xe vào Wi-Fi nhà: chép wifi_secrets.example.h → wifi_secrets.h (không lên git), điền tên + mật khẩu.
+//     Xe vào được mạng nhà thì mở http://xexich.local hoặc IP in ra ở log; vẫn phát Wi-Fi riêng song song.
+//     Không vào được trong WIFI_STA_TIMEOUT ms thì chỉ phát Wi-Fi riêng như cách 1.
+#if __has_include("wifi_secrets.h")
+#include "wifi_secrets.h"
+#endif
+#ifndef HOME_WIFI_SSID
+#define HOME_WIFI_SSID ""
+#define HOME_WIFI_PASS ""
+#endif
+#define WIFI_STA_TIMEOUT 12000
+#define MDNS_NAME    "xexich"
 #define WIFI_SSID    "XeXich-CAM"
 #define WIFI_PASS    "xexich123"   // ít nhất 8 ký tự
 #define WIFI_CHANNEL 6

@@ -292,7 +292,7 @@ void loop() {
     if (nConn) {
       rssi = netRssi();
       char buf[64];
-      snprintf(buf, sizeof buf, "t %lu %d %d %d %d %d %d", (unsigned long)now, left.current, right.current, batMv, rssi, flashPct, (int)locked);
+      snprintf(buf, sizeof buf, "t %lu %d %d %d %d %d %d %lu", (unsigned long)now, left.current, right.current, batMv, rssi, flashPct, (int)locked, (unsigned long)netFrames());
       netSendTel(buf);
     }
 #else

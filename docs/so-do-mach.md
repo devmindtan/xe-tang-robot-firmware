@@ -76,6 +76,16 @@ Không cắm dây vào D6–D11 (CMD, CLK, SD0–SD3: chân flash) và tránh D0
 
 ESP32-CAM không dùng Bluetooth: xe **tự phát Wi-Fi** `XeXich-CAM` (mật khẩu `xexich123`).
 Điện thoại vào Wi-Fi đó rồi mở **http://192.168.4.1**: video camera ở giữa, 2 cần lái hai bên, nút 🔦 bật tắt đèn.
+**Hai cách kết nối Wi-Fi:**
+
+| Cách | Làm gì | Mở trang |
+|---|---|---|
+| 1. Wi-Fi xe tự phát (mặc định, luôn có) | điện thoại vào `XeXich-CAM` | http://192.168.4.1 |
+| 2. Xe vào Wi-Fi nhà | chép `firmware/xe_xich/wifi_secrets.example.h` thành `wifi_secrets.h`, điền tên + mật khẩu, nạp lại | http://xexich.local hoặc IP in ở log (`make monitor BOARD=cam`) |
+
+Cách 2 không vào được mạng nhà trong 12 giây thì xe tự quay về cách 1. Khi đang ở cách 2, Wi-Fi `XeXich-CAM` vẫn phát song song.
+`wifi_secrets.h` không lên git (repo công khai).
+
 Đèn flash tự bật khi xe khởi động Wi-Fi (độ sáng `FLASH_AUTO_PCT` trong `config.h`).
 
 ![Sơ đồ ESP32-CAM](so-do-mach-cam.svg)

@@ -3,6 +3,7 @@
 //   http://192.168.4.1/        giao diện (ui/index.html, nén gzip sẵn trong ui_gz.h)
 //   ws://192.168.4.1/ws        lệnh "d l r" / "s" / "f n" → xe;  "t ..." ← xe mỗi giây
 //   http://192.168.4.1:81/stream   video MJPEG
+// Nếu có wifi_secrets.h: vào thêm Wi-Fi nhà (http://xexich.local), Wi-Fi riêng vẫn phát.
 #include "config.h"
 #ifdef XE_BOARD_CAM
 #include <Arduino.h>
@@ -10,12 +11,15 @@
 #include <esp_wifi.h>
 #include <esp_http_server.h>
 #include <esp_camera.h>
+#include <ESPmDNS.h>
 #include "net.h"
 #include "ui_gz.h"
 
 static httpd_handle_t web = nullptr, cam = nullptr;
 static volatile int wsFd = -1;
 static bool camOk = false;
+static volatile uint32_t frames = 0;
+static volatile uint32_t streamGen = 0;   // phiên video mới → phiên cũ tự thoát
 
 // ---- Camera AI Thinker ----
 static bool camInit() {
@@ -45,16 +49,23 @@ static esp_err_t streamHandler(httpd_req_t *req) {
   static const char *BOUND = "\r\n--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n";
   httpd_resp_set_type(req, "multipart/x-mixed-replace;boundary=frame");
   httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
+  uint32_t gen = ++streamGen;
   logLine("CAM  bắt đầu phát video");
   char hdr[96];
-  for (;;) {
+  int miss = 0;
+  while (gen == streamGen) {
     camera_fb_t *fb = esp_camera_fb_get();
-    if (!fb) { delay(10); continue; }
+    if (!fb) {
+      if (++miss > 20) { logLine("LỖI  camera không ra hình → khởi động lại camera"); esp_camera_deinit(); camOk = camInit(); miss = 0; if (!camOk) break; }
+      delay(50); continue;
+    }
+    miss = 0;
     int n = snprintf(hdr, sizeof hdr, BOUND, (unsigned)fb->len);
     esp_err_t r = httpd_resp_send_chunk(req, hdr, n);
     if (r == ESP_OK) r = httpd_resp_send_chunk(req, (const char *)fb->buf, fb->len);
     esp_camera_fb_return(fb);
-    if (r != ESP_OK) break;   // điện thoại đóng trang
+    if (r != ESP_OK) break;
+    frames++;   // điện thoại đóng trang
   }
   logLine("CAM  dừng phát video");
   return ESP_OK;
@@ -118,7 +129,10 @@ void netSendTel(const char *txt) {
   if (httpd_queue_work(web, telSend, j) != ESP_OK) delete j;
 }
 
+uint32_t netFrames() { return frames; }
+
 int8_t netRssi() {
+  if (WiFi.status() == WL_CONNECTED) return WiFi.RSSI();   // đang vào Wi-Fi nhà
   wifi_sta_list_t l = {};
   if (esp_wifi_ap_get_sta_list(&l) == ESP_OK && l.num > 0) return l.sta[0].rssi;
   return 0;
@@ -128,10 +142,30 @@ void netSetup() {
   camOk = camInit();
   if (camOk) logLine("CAM  sẵn sàng");
 
-  WiFi.mode(WIFI_AP);
-  WiFi.softAP(WIFI_SSID, WIFI_PASS, WIFI_CHANNEL, 0, 2);
+  WiFi.persistent(false);
+  bool home = false;
+  if (strlen(HOME_WIFI_SSID)) {
+    WiFi.mode(WIFI_AP_STA);
+    WiFi.setSleep(false);
+    logLine(String("WIFI đang vào mạng nhà \"") + HOME_WIFI_SSID + "\"…");
+    WiFi.begin(HOME_WIFI_SSID, HOME_WIFI_PASS);
+    uint32_t t0 = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - t0 < WIFI_STA_TIMEOUT) delay(100);
+    home = WiFi.status() == WL_CONNECTED;
+    if (home) {
+      WiFi.setAutoReconnect(true);
+      logLine("WIFI đã vào mạng nhà → mở http://" + WiFi.localIP().toString() + "  hoặc http://" MDNS_NAME ".local");
+    } else {
+      logLine("WIFI không vào được mạng nhà → chỉ phát Wi-Fi riêng");
+      WiFi.disconnect(true);
+    }
+  }
+  if (!home) WiFi.mode(WIFI_AP);
   WiFi.setSleep(false);   // trễ thấp cho lệnh lái
+  // Khi đang vào mạng nhà, Wi-Fi riêng chạy cùng kênh với mạng nhà (ESP32 chỉ có 1 radio).
+  WiFi.softAP(WIFI_SSID, WIFI_PASS, home ? WiFi.channel() : WIFI_CHANNEL, 0, 2);
   logLine(String("WIFI phát \"") + WIFI_SSID + "\" mật khẩu \"" + WIFI_PASS + "\" → mở http://" + WiFi.softAPIP().toString());
+  if (MDNS.begin(MDNS_NAME)) MDNS.addService("http", "tcp", 80);
 
   httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
   cfg.server_port = 80; cfg.ctrl_port = 32768;
@@ -146,6 +180,8 @@ void netSetup() {
   if (camOk) {
     httpd_config_t c2 = HTTPD_DEFAULT_CONFIG();
     c2.server_port = 81; c2.ctrl_port = 32769;
+    c2.send_wait_timeout = 2;   // điện thoại tắt màn hình/mất sóng → thoát nhanh, không treo cổng video
+    c2.lru_purge_enable = true;
     if (httpd_start(&cam, &c2) == ESP_OK) {
       httpd_uri_t st = {}; st.uri = "/stream"; st.method = HTTP_GET; st.handler = streamHandler;
       httpd_register_uri_handler(cam, &st);

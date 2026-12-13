@@ -8,4 +8,5 @@ void logLine(const String &s);       // xe_xich.ino: in 1 dòng log có mốc th
 void netSetup();
 size_t netClients();                 // 1 nếu điện thoại đang giữ kết nối điều khiển
 void netSendTel(const char *txt);
+uint32_t netFrames();               // số khung hình đã gửi (UI dùng để phát hiện video bị treo)
 int8_t netRssi();                    // sóng Wi-Fi của điện thoại (dBm), 0 = chưa có
