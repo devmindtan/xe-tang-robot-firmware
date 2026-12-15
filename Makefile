@@ -2,8 +2,8 @@
 # make BOARD=esp32 → ESP32 thường (DevKit) · make BOARD=cam → ESP32-CAM (AI Thinker)
 BOARD ?= c3
 ifeq ($(BOARD),cam)
-# ESP32-CAM: bật PSRAM cho camera, phân vùng 3 MB (Wi-Fi + camera nặng)
-FQBN ?= esp32:esp32:esp32cam
+# ESP32-CAM: phân vùng có OTA (2 × 1.9 MB) để nạp qua Wi-Fi. Lần đầu đổi sang phân vùng này phải nạp bằng dây.
+FQBN ?= esp32:esp32:esp32cam:PartitionScheme=min_spiffs
 PORT ?= /dev/ttyUSB0
 EXTRA = --build-property compiler.cpp.extra_flags=-DXE_BOARD_CAM
 else ifeq ($(BOARD),esp32)
@@ -23,9 +23,17 @@ upload: build
 preview:
 	@echo "Xem trước giao diện: http://localhost:8000 · Tailscale: http://$$(tailscale ip -4 2>/dev/null || hostname -I | cut -d' ' -f1):8000 — Ctrl+C để tắt"
 	python3 -m http.server 8000 --directory ui
+# Nạp qua Wi-Fi (xe đang bật, cùng mạng với máy tính): make ota BOARD=cam [OTA_HOST=192.168.1.151]
+OTA_HOST ?= xexich.local
+OTA_PASS ?= xexich123
+ESPOTA = $(lastword $(wildcard $(HOME)/.arduino15/packages/esp32/hardware/esp32/*/tools/espota.py))
+ota: build
+	python3 $(ESPOTA) -i $$(getent hosts $(OTA_HOST) | awk '{print $$1}' | head -1 || echo $(OTA_HOST)) -a $(OTA_PASS) -f build/$(BOARD)/$(notdir $(SKETCH)).ino.bin
+log:
+	curl -s http://$(OTA_HOST)/log
 monitor:
 	arduino-cli monitor -p $(PORT) -c baudrate=115200
 setup:
 	arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
 	arduino-cli core update-index && arduino-cli core install esp32:esp32
-.PHONY: preview build upload monitor setup
+.PHONY: preview build upload ota log monitor setup

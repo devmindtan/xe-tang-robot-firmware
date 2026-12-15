@@ -10,3 +10,5 @@ size_t netClients();                 // 1 nếu điện thoại đang giữ kế
 void netSendTel(const char *txt);
 uint32_t netFrames();               // số khung hình đã gửi (UI dùng để phát hiện video bị treo)
 int8_t netRssi();                    // sóng Wi-Fi của điện thoại (dBm), 0 = chưa có
+void netLog(const char *line);       // cam_net.cpp: ghi vào log vòng cho trang /log
+void netLoop();                      // cam_net.cpp: gọi trong loop() (OTA)

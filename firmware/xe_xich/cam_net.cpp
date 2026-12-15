@@ -3,6 +3,9 @@
 //   http://192.168.4.1/        giao diện (ui/index.html, nén gzip sẵn trong ui_gz.h)
 //   ws://192.168.4.1/ws        lệnh "d l r" / "s" / "f n" → xe;  "t ..." ← xe mỗi giây
 //   http://192.168.4.1:81/stream   video MJPEG
+//   http://192.168.4.1/log         log gần nhất (xem qua Wi-Fi, không cần cắm dây)
+// Cập nhật firmware qua Wi-Fi: ArduinoOTA (make ota BOARD=cam), mật khẩu OTA_PASS.
+// mDNS "_forma._tcp" (type=xe-tang, cam=81) để tay cầm tự tìm thấy xe.
 // Nếu có wifi_secrets.h: vào thêm Wi-Fi nhà (http://xexich.local), Wi-Fi riêng vẫn phát.
 #include "config.h"
 #ifdef XE_BOARD_CAM
@@ -13,6 +16,8 @@
 #include <esp_http_server.h>
 #include <esp_camera.h>
 #include <ESPmDNS.h>
+#include <ArduinoOTA.h>
+#include <lwip/sockets.h>
 #include "net.h"
 #include "ui_gz.h"
 
@@ -20,6 +25,23 @@ static httpd_handle_t web = nullptr;
 static volatile int wsFd = -1;
 static bool camOk = false;
 static volatile uint32_t frames = 0;
+static volatile bool otaBusy = false;
+
+// ---- Log vòng 6 KB: giữ các dòng mới nhất cho trang /log ----
+static char logBuf[6144];
+static size_t logHead = 0;
+static bool logWrapped = false;
+static portMUX_TYPE logMux = portMUX_INITIALIZER_UNLOCKED;
+void netLog(const char *line) {
+  portENTER_CRITICAL(&logMux);
+  for (const char *c = line;; c++) {
+    char ch = *c ? *c : '\n';
+    logBuf[logHead++] = ch;
+    if (logHead >= sizeof logBuf) { logHead = 0; logWrapped = true; }
+    if (!*c) break;
+  }
+  portEXIT_CRITICAL(&logMux);
+}
 
 // ---- Camera AI Thinker ----
 static bool camInit() {
@@ -67,10 +89,14 @@ static void camTask(void *) {
       else {
         if (cli) { cli.stop(); logLine("CAM  người xem mới thay kết nối cũ"); }
         cli = n; cli.setNoDelay(true); cli.setTimeout(2);
+        // Ghi quá 1.5 s (điện thoại tắt màn, mất sóng) → lỗi ngay thay vì treo cả task video
+        struct timeval tv = {1, 500000};
+        setsockopt(cli.fd(), SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
         cli.print(HDR);
         logLine("CAM  bắt đầu phát video");
       }
     }
+    if (otaBusy) { if (cli) { cli.stop(); cli = NetworkClient(); } delay(100); continue; }
     if (!cli || !cli.connected()) {
       if (cli) { cli.stop(); cli = NetworkClient(); logLine("CAM  dừng phát video"); }
       delay(20); continue;
@@ -97,6 +123,18 @@ static esp_err_t indexHandler(httpd_req_t *req) {
   httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
   httpd_resp_set_hdr(req, "Cache-Control", "no-store");
   return httpd_resp_send(req, (const char *)UI_GZ, UI_GZ_LEN);
+}
+
+static esp_err_t logHandler(httpd_req_t *req) {
+  httpd_resp_set_type(req, "text/plain; charset=utf-8");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  static char out[sizeof logBuf + 1];
+  size_t n = 0;
+  portENTER_CRITICAL(&logMux);
+  if (logWrapped) { memcpy(out, logBuf + logHead, sizeof logBuf - logHead); n = sizeof logBuf - logHead; }
+  memcpy(out + n, logBuf, logHead); n += logHead;
+  portEXIT_CRITICAL(&logMux);
+  return httpd_resp_send(req, out, n);
 }
 
 // ---- WebSocket lệnh ----
@@ -185,7 +223,23 @@ void netSetup() {
   // Khi đang vào mạng nhà, Wi-Fi riêng chạy cùng kênh với mạng nhà (ESP32 chỉ có 1 radio).
   WiFi.softAP(WIFI_SSID, WIFI_PASS, home ? WiFi.channel() : WIFI_CHANNEL, 0, 2);
   logLine(String("WIFI phát \"") + WIFI_SSID + "\" mật khẩu \"" + WIFI_PASS + "\" → mở http://" + WiFi.softAPIP().toString());
-  if (MDNS.begin(MDNS_NAME)) MDNS.addService("http", "tcp", 80);
+  if (MDNS.begin(MDNS_NAME)) {
+    MDNS.addService("http", "tcp", 80);
+    MDNS.addService("forma", "tcp", 80);              // tay cầm tìm sản phẩm qua dịch vụ này
+    MDNS.addServiceTxt("forma", "tcp", "type", "xe-tang");
+    MDNS.addServiceTxt("forma", "tcp", "name", "Xe tăng");
+    MDNS.addServiceTxt("forma", "tcp", "cam", "81");
+  }
+
+  // ---- Cập nhật firmware qua Wi-Fi ----
+  ArduinoOTA.setHostname(MDNS_NAME);
+  ArduinoOTA.setPassword(OTA_PASS);
+  ArduinoOTA.setMdnsEnabled(false);                   // mDNS đã mở ở trên
+  MDNS.enableArduino(3232, true);
+  ArduinoOTA.onStart([]() { otaBusy = true; handleCmd("k 1"); logLine("OTA  bắt đầu nạp firmware qua Wi-Fi — khoá động cơ"); });
+  ArduinoOTA.onEnd([]() { logLine("OTA  xong → khởi động lại"); });
+  ArduinoOTA.onError([](ota_error_t e) { otaBusy = false; logLine(String("LỖI  OTA ") + (int)e); });
+  ArduinoOTA.begin();
 
   httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
   cfg.server_port = 80; cfg.ctrl_port = 32768;
@@ -195,8 +249,14 @@ void netSetup() {
     httpd_register_uri_handler(web, &ui);
     httpd_uri_t ws = {}; ws.uri = "/ws"; ws.method = HTTP_GET; ws.handler = wsHandler; ws.is_websocket = true;
     httpd_register_uri_handler(web, &ws);
+    httpd_uri_t lg = {}; lg.uri = "/log"; lg.method = HTTP_GET; lg.handler = logHandler;
+    httpd_register_uri_handler(web, &lg);
   } else logLine("LỖI  không mở được web server cổng 80");
 
-  if (camOk) xTaskCreatePinnedToCore(camTask, "cam", 6144, nullptr, 1, nullptr, 0);
+  // Không ghim lõi 0 (lõi Wi-Fi): để FreeRTOS chọn lõi rảnh, ưu tiên 2 > loop() → video không bị lái xe giành CPU
+  if (camOk) xTaskCreatePinnedToCore(camTask, "cam", 6144, nullptr, 2, nullptr, tskNO_AFFINITY);
+}
+
+void netLoop() { ArduinoOTA.handle();
 }
 #endif

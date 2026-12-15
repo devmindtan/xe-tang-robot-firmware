@@ -38,6 +38,21 @@ make preview   # xem trước giao diện không cần xe: http://localhost:8000
 Nạp lần đầu không nhận cổng: giữ BOOT, nhấn RESET, thả BOOT.
 Linux cần quyền cổng serial: `sudo usermod -aG dialout $USER` rồi đăng nhập lại.
 
+## ESP32-CAM: nạp và xem log qua Wi-Fi (không cần cắm dây)
+
+**Lần đầu** phải nạp bằng dây một lần (đổi sang phân vùng có OTA): `make upload BOARD=cam` (IO0 nối GND → RST → nạp → bỏ dây IO0 → RST).
+Từ lần sau, xe chỉ cần bật và vào cùng Wi-Fi nhà với máy tính:
+
+```
+make ota BOARD=cam                          # biên dịch + nạp qua Wi-Fi (xexich.local)
+make ota BOARD=cam OTA_HOST=192.168.1.151   # nếu máy không phân giải được .local
+make log BOARD=cam                          # xem log (hoặc mở http://xexich.local/log trên điện thoại)
+```
+
+- Đang nạp OTA, xe tự **khoá động cơ** và ngắt video; nạp xong tự khởi động lại.
+- Mật khẩu OTA mặc định `xexich123` — đổi bằng `#define OTA_PASS "..."` trong `wifi_secrets.h` và `make ota OTA_PASS=...`.
+- Đầu log có dòng **"Lý do khởi động lần này"**: `SỤT ÁP` nghĩa là pin yếu / motor kéo làm sập nguồn (video mất là do xe khởi động lại).
+
 ## Điều khiển (Bluetooth LE)
 Điện thoại giữ Wi-Fi/4G bình thường; xe nói chuyện qua Bluetooth.
 1. Bật Bluetooth + Vị trí (Android cần Vị trí để quét BLE).

@@ -62,9 +62,13 @@ bool batCritical() { return batMv && batMv < BAT_CRIT_MV; }
 //    hiện từng 1% của 2 bên xích, số lệnh nhận được mỗi giây và sóng.
 uint32_t lastLogMs = 0;
 bool barShown = false;
-#define LOG(fmt, ...) do { lastLogMs = millis(); \
-  Serial.printf("%s[%6.1f] " fmt "\n", barShown ? "\r\033[2K" : "", lastLogMs / 1000.0, ##__VA_ARGS__); \
-  barShown = false; } while (0)
+#ifndef XE_BOARD_CAM
+void netLog(const char *) {}
+#endif
+#define LOG(fmt, ...) do { lastLogMs = millis(); char _lb[200]; \
+  snprintf(_lb, sizeof _lb, "[%6.1f] " fmt, lastLogMs / 1000.0, ##__VA_ARGS__); \
+  Serial.printf("%s%s\n", barShown ? "\r\033[2K" : "", _lb); \
+  barShown = false; netLog(_lb); } while (0)
 #define LOG_IDLE_MS    30000   // nhịp tim: in khi 30 s không có log nào
 
 // pct -100..100 → duty có dấu (-255..255), bù vùng chết PWM_MIN
@@ -236,6 +240,13 @@ void setup() {
   Serial.begin(115200);
   delay(300);
   LOG("=== XE XÍCH khởi động · PWM %d Hz, min %d ===", PWM_FREQ, PWM_MIN);
+  {
+    esp_reset_reason_t r = esp_reset_reason();
+    const char *why = r == ESP_RST_BROWNOUT ? "SỤT ÁP (pin yếu / motor kéo mạnh)" : r == ESP_RST_PANIC ? "lỗi chương trình (panic)"
+                    : r == ESP_RST_TASK_WDT || r == ESP_RST_INT_WDT || r == ESP_RST_WDT ? "treo (watchdog)" : r == ESP_RST_SW ? "khởi động lại bằng phần mềm (OTA…)"
+                    : r == ESP_RST_POWERON ? "bật nguồn" : "khác";
+    LOG("Lý do khởi động lần này: %s (%d)", why, (int)r);
+  }
   pinMode(PIN_LED, OUTPUT);
   digitalWrite(PIN_LED, !LED_ON);
   setupMotor(left);
@@ -257,6 +268,9 @@ void setup() {
 }
 
 void loop() {
+#ifdef XE_BOARD_CAM
+  netLoop();
+#endif
   uint32_t now = millis();
   // Ép kiểu có dấu: lệnh BLE có thể đến (task khác) ngay sau khi đọc `now` → lastCmdMs > now;
   // trừ không dấu sẽ ra số khổng lồ và dừng xe nhầm.

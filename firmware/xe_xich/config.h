@@ -58,6 +58,9 @@
 #define HOME_WIFI_PASS ""
 #endif
 #define WIFI_STA_TIMEOUT 12000
+#ifndef OTA_PASS
+#define OTA_PASS     "xexich123"   // mật khẩu nạp firmware qua Wi-Fi (đổi trong wifi_secrets.h)
+#endif
 #define MDNS_NAME    "xexich"
 #define WIFI_SSID    "XeXich-CAM"
 #define WIFI_PASS    "xexich123"   // ít nhất 8 ký tự
