@@ -232,7 +232,7 @@ public class MainActivity extends Activity {
     while (running) {
       if (host == null) {
         setStatus("Đang tìm xe…", DIM);
-        for (String h : new String[]{prefs.getString("host", null), "192.168.4.1"}) {
+        for (String h : new String[]{prefs.getString("host", null), "xexich.local", "192.168.4.1"}) {
           if (host != null || h == null) continue;
           if (reachable(h)) host = h;
         }
