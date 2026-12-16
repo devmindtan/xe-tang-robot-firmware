@@ -51,7 +51,7 @@ static bool camInit() {
   c.pin_d7 = 35; c.pin_d6 = 34; c.pin_d5 = 39; c.pin_d4 = 36;
   c.pin_d3 = 21; c.pin_d2 = 19; c.pin_d1 = 18; c.pin_d0 = 5;
   c.pin_vsync = 25; c.pin_href = 23; c.pin_pclk = 22;
-  c.xclk_freq_hz = 10000000;   // 10 MHz: ổn định hơn 20 MHz khi motor/đèn gây nhiễu nguồn
+  c.xclk_freq_hz = 20000000;   // như ví dụ CameraWebServer
   c.ledc_timer = LEDC_TIMER_3; c.ledc_channel = LEDC_CHANNEL_7;   // tránh kênh PWM motor
   c.pixel_format = PIXFORMAT_JPEG;
   c.frame_size = CAM_FRAME;
@@ -63,6 +63,11 @@ static bool camInit() {
   if (e != ESP_OK) { logLine(String("LỖI  camera 0x") + String(e, HEX)); return false; }
   sensor_t *s = esp_camera_sensor_get();
   if (s) { s->set_vflip(s, CAM_VFLIP); s->set_hmirror(s, CAM_HMIRROR); }
+  logLine(String("CAM  cảm biến PID 0x") + String(s ? s->id.PID : 0, HEX) + " · PSRAM " + (psramFound() ? "có" : "KHÔNG"));
+  uint32_t t = millis();
+  camera_fb_t *fb = esp_camera_fb_get();
+  if (fb) { logLine(String("CAM  thử chụp OK: ") + fb->len + " byte, " + (millis() - t) + " ms"); esp_camera_fb_return(fb); }
+  else logLine(String("LỖI  thử chụp KHÔNG ra hình sau ") + (millis() - t) + " ms (lỏng cáp camera / thiếu điện?)");
   return true;
 }
 
@@ -103,6 +108,7 @@ static void camTask(void *) {
     }
     camera_fb_t *fb = esp_camera_fb_get();
     if (!fb) {
+      if (miss == 0) logLine("CAM  không lấy được khung hình");
       if (++miss > 20) {
 
         miss = 0;
