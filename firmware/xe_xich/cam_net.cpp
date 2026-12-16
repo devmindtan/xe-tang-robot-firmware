@@ -51,7 +51,7 @@ static bool camInit() {
   c.pin_d7 = 35; c.pin_d6 = 34; c.pin_d5 = 39; c.pin_d4 = 36;
   c.pin_d3 = 21; c.pin_d2 = 19; c.pin_d1 = 18; c.pin_d0 = 5;
   c.pin_vsync = 25; c.pin_href = 23; c.pin_pclk = 22;
-  c.xclk_freq_hz = 20000000;
+  c.xclk_freq_hz = 10000000;   // 10 MHz: ổn định hơn 20 MHz khi motor/đèn gây nhiễu nguồn
   c.ledc_timer = LEDC_TIMER_3; c.ledc_channel = LEDC_CHANNEL_7;   // tránh kênh PWM motor
   c.pixel_format = PIXFORMAT_JPEG;
   c.frame_size = CAM_FRAME;
@@ -77,7 +77,7 @@ static void camTask(void *) {
   srv.begin(); srv.setNoDelay(true);
   NetworkClient cli;
   char part[96];
-  int miss = 0;
+  int miss = 0, fails = 0;   // fails: số lần tắt/bật camera liên tiếp chưa cứu được
   for (;;) {
     NetworkClient n = srv.accept();
     if (n) {
@@ -103,10 +103,18 @@ static void camTask(void *) {
     }
     camera_fb_t *fb = esp_camera_fb_get();
     if (!fb) {
-      if (++miss > 20) { logLine("LỖI  camera không ra hình → khởi động lại camera"); esp_camera_deinit(); camOk = camInit(); miss = 0; }
+      if (++miss > 20) {
+
+        miss = 0;
+        if (++fails > 3) { logLine("LỖI  camera treo hẳn → khởi động lại cả mạch"); handleCmd("k 1"); delay(300); ESP.restart(); }
+        logLine("LỖI  camera không ra hình → tắt/bật nguồn camera");
+        esp_camera_deinit();
+        pinMode(32, OUTPUT); digitalWrite(32, HIGH); delay(300); digitalWrite(32, LOW); delay(100);   // PWDN: cắt hẳn cảm biến
+        camOk = camInit();
+      }
       delay(50); continue;
     }
-    miss = 0;
+    miss = 0; fails = 0;
     int h = snprintf(part, sizeof part, "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n", (unsigned)fb->len);
     bool ok = cli.write((const uint8_t *)part, h) == (size_t)h
            && cli.write(fb->buf, fb->len) == fb->len
