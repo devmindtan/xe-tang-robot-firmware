@@ -62,7 +62,14 @@ static bool camInit() {
   esp_err_t e = esp_camera_init(&c);
   if (e != ESP_OK) { logLine(String("LỖI  camera 0x") + String(e, HEX)); return false; }
   sensor_t *s = esp_camera_sensor_get();
-  if (s) { s->set_vflip(s, CAM_VFLIP); s->set_hmirror(s, CAM_HMIRROR); }
+  if (s) {
+    s->set_vflip(s, CAM_VFLIP); s->set_hmirror(s, CAM_HMIRROR);
+    // Giảm chấm nhiễu khi tối: sửa điểm ảnh chết/sáng, giới hạn độ khuếch đại, bật bù ống kính
+    s->set_bpc(s, 1); s->set_wpc(s, 1);
+    s->set_gainceiling(s, GAINCEILING_8X);
+    s->set_lenc(s, 1);
+    s->set_raw_gma(s, 1);
+  }
   logLine(String("CAM  cảm biến PID 0x") + String(s ? s->id.PID : 0, HEX) + " · PSRAM " + (psramFound() ? "có" : "KHÔNG"));
   uint32_t t = millis();
   camera_fb_t *fb = esp_camera_fb_get();
