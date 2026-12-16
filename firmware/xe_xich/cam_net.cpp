@@ -66,9 +66,11 @@ static bool camInit() {
     s->set_vflip(s, CAM_VFLIP); s->set_hmirror(s, CAM_HMIRROR);
     // Giảm chấm nhiễu khi tối: sửa điểm ảnh chết/sáng, giới hạn độ khuếch đại, bật bù ống kính
     s->set_bpc(s, 1); s->set_wpc(s, 1);
-    s->set_gainceiling(s, GAINCEILING_8X);
+    s->set_gainceiling(s, GAINCEILING_2X);
     s->set_lenc(s, 1);
     s->set_raw_gma(s, 1);
+    s->set_aec2(s, 1);          // phơi sáng ban đêm: tăng thời gian phơi thay vì khuếch đại
+    s->set_denoise(s, 1);
   }
   logLine(String("CAM  cảm biến PID 0x") + String(s ? s->id.PID : 0, HEX) + " · PSRAM " + (psramFound() ? "có" : "KHÔNG"));
   uint32_t t = millis();
