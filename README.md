@@ -95,3 +95,14 @@ ESP32 thường không dùng được GPIO 3–10 như C3 (GPIO6–11 nối flas
 
 Nạp: `make upload BOARD=esp32` (cổng mặc định `/dev/ttyUSB0`), xem log: `make monitor BOARD=esp32`.
 Trên ESP32 thường, sóng BLE chỉ là số đo lúc mới kết nối (không cập nhật liên tục như C3).
+
+## App Android (APK)
+
+Thay cho trang web — cùng giao thức (WebSocket `/ws` + video MJPEG cổng 81), nhưng tự đọc video từng khung nên không phụ thuộc Chrome (không bị tab ngủ, tự mở lại hình sau 2,5 s mất byte).
+
+- Build: `make apk` → `app-android/build/xe-xich.apk` (chỉ cần Android SDK build-tools 35, không cần Gradle).
+- Cài: chép APK sang điện thoại, mở và cho phép "cài từ nguồn không rõ".
+- Tìm xe tự động: mDNS `_forma._tcp` trên Wi-Fi nhà → IP đã lưu → `192.168.4.1` (Wi-Fi riêng `XeXich-CAM`). Chạm ô trạng thái góc trái để nhập IP tay.
+- Điều khiển: 2 cần dọc (mỗi cần một ngón, thả tay về 0), nút Đèn / Khoá trên thanh trên, thanh Tốc độ và Bù lệch ở dưới (giữ lâu chữ "Bù lệch" để về 0).
+
+Lưu ý: app không sửa được lỗi phần cứng camera — log `thử chụp KHÔNG ra hình` là cáp/nguồn camera.

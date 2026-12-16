@@ -37,3 +37,7 @@ setup:
 	arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
 	arduino-cli core update-index && arduino-cli core install esp32:esp32
 .PHONY: preview build upload ota log monitor setup
+
+# App Android (không cần Gradle) → app-android/build/xe-xich.apk
+apk:
+	limited app-android/build.sh
