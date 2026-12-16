@@ -69,7 +69,7 @@ static bool camInit() {
     s->set_gainceiling(s, GAINCEILING_2X);
     s->set_lenc(s, 1);
     s->set_raw_gma(s, 1);
-    s->set_aec2(s, 1);          // phơi sáng ban đêm: tăng thời gian phơi thay vì khuếch đại
+    s->set_aec2(s, 0);          // phơi lâu làm điểm nóng hiện rõ hơn → tắt
     s->set_denoise(s, 1);
   }
   logLine(String("CAM  cảm biến PID 0x") + String(s ? s->id.PID : 0, HEX) + " · PSRAM " + (psramFound() ? "có" : "KHÔNG"));
