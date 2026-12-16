@@ -28,7 +28,7 @@ OTA_HOST ?= xexich.local
 OTA_PASS ?= xexich123
 ESPOTA = $(lastword $(wildcard $(HOME)/.arduino15/packages/esp32/hardware/esp32/*/tools/espota.py))
 ota: build
-	python3 $(ESPOTA) -i $$(getent hosts $(OTA_HOST) | awk '{print $$1}' | head -1 || echo $(OTA_HOST)) -a $(OTA_PASS) -f build/$(BOARD)/$(notdir $(SKETCH)).ino.bin
+	python3 $(ESPOTA) -P 3233 -i $$(getent hosts $(OTA_HOST) | awk '{print $$1}' | head -1 || echo $(OTA_HOST)) -a $(OTA_PASS) -f build/$(BOARD)/$(notdir $(SKETCH)).ino.bin
 log:
 	curl -s http://$(OTA_HOST)/log
 monitor:
