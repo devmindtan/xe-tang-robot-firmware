@@ -236,6 +236,7 @@ void netSetup() {
   WiFi.setSleep(false);   // trễ thấp cho lệnh lái
   // Khi đang vào mạng nhà, Wi-Fi riêng chạy cùng kênh với mạng nhà (ESP32 chỉ có 1 radio).
   WiFi.softAP(WIFI_SSID, WIFI_PASS, home ? WiFi.channel() : WIFI_CHANNEL, 0, 2);
+  WiFi.setTxPower(WIFI_POWER_11dBm);   // phát nhỏ lại: bớt dòng đỉnh làm sụt nguồn camera (đủ cho trong nhà)
   logLine(String("WIFI phát \"") + WIFI_SSID + "\" mật khẩu \"" + WIFI_PASS + "\" → mở http://" + WiFi.softAPIP().toString());
   if (MDNS.begin(MDNS_NAME)) {
     MDNS.addService("http", "tcp", 80);
