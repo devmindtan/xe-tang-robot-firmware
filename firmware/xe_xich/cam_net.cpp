@@ -73,6 +73,8 @@ static bool camInit() {
   if (s) {
     s->set_framesize(s, CAM_FRAME); s->set_quality(s, CAM_QUALITY);
     s->set_vflip(s, CAM_VFLIP); s->set_hmirror(s, CAM_HMIRROR);
+    s->set_contrast(s, 1); s->set_saturation(s, 1);   // đỡ bạc màu, đỡ mờ đục
+    s->set_ae_level(s, -1);                            // bớt cháy sáng
   }
   logLine(String("CAM  cảm biến PID 0x") + String(s ? s->id.PID : 0, HEX) + " · PSRAM " + (psramFound() ? "có" : "KHÔNG"));
   uint32_t t = millis();
