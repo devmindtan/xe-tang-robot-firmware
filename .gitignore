@@ -2,3 +2,4 @@ build/
 __pycache__/
 firmware/xe_xich/ui_gz.h
 firmware/xe_xich/wifi_secrets.h
+firmware/xe_xich/apk_bin.h

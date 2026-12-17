@@ -2,6 +2,7 @@
 //   lệnh  : WebSocket ws://<xe>/ws — "d <trái> <phải>" 20 lần/giây, "k 0|1" khoá, "f 0|60" đèn, "s" dừng
 //   video : MJPEG http://<xe>:81/stream — tự đọc từng khung, mất hình 2,5 s thì tự mở lại
 //   xe gửi: "t ms trái phải pin_mV rssi đèn khoá khung"
+// Tự cập nhật: nối được xe thì hỏi /app-ver; xe có bản mới hơn → tải /app.apk và cài (Android hỏi xác nhận).
 // Tìm xe: mDNS _forma._tcp (Wi-Fi nhà) → IP đã lưu → 192.168.4.1 (Wi-Fi riêng XeXich-CAM).
 package vn.forma.xexich;
 
@@ -196,6 +197,74 @@ public class MainActivity extends Activity {
     if (mlock != null) mlock.release();
   }
 
+  // ---------------- tự cập nhật: app mới nằm sẵn trong firmware xe ----------------
+  volatile boolean updAsked = false;
+
+  void checkUpdate(String h) {
+    if (updAsked) return;
+    new Thread(() -> {
+      try {
+        HttpURLConnection c = (HttpURLConnection) new URL("http://" + h + "/app-ver").openConnection();
+        c.setConnectTimeout(2000); c.setReadTimeout(2000);
+        int v = Integer.parseInt(new BufferedReader(new InputStreamReader(c.getInputStream())).readLine().trim());
+        long mine = getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
+        if (v > mine && !updAsked) {
+          updAsked = true;
+          ui.post(() -> new AlertDialog.Builder(this).setTitle("Có app mới")
+              .setMessage("Xe đang có app phiên bản " + v + " (máy đang dùng " + mine + "). Cập nhật luôn?")
+              .setPositiveButton("Cập nhật", (d, w) -> installFrom(h))
+              .setNegativeButton("Để sau", null).show());
+        }
+      } catch (Exception ignored) {}
+    }, "upd").start();
+  }
+
+  void installFrom(String h) {
+    if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+      Toast.makeText(this, "Cho phép \"Cài ứng dụng không rõ nguồn\" cho app Xe xích rồi bấm lại", Toast.LENGTH_LONG).show();
+      updAsked = false;
+      startActivity(new android.content.Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+          android.net.Uri.parse("package:" + getPackageName())));
+      return;
+    }
+    Toast.makeText(this, "Đang tải app mới từ xe…", Toast.LENGTH_SHORT).show();
+    new Thread(() -> {
+      try {
+        HttpURLConnection c = (HttpURLConnection) new URL("http://" + h + "/app.apk").openConnection();
+        c.setConnectTimeout(3000); c.setReadTimeout(5000);
+        android.content.pm.PackageInstaller pi = getPackageManager().getPackageInstaller();
+        android.content.pm.PackageInstaller.SessionParams sp =
+            new android.content.pm.PackageInstaller.SessionParams(android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        int id = pi.createSession(sp);
+        try (android.content.pm.PackageInstaller.Session ss = pi.openSession(id);
+             InputStream in = c.getInputStream(); OutputStream out = ss.openWrite("app", 0, -1)) {
+          byte[] b = new byte[16384]; int n;
+          while ((n = in.read(b)) > 0) out.write(b, 0, n);
+          ss.fsync(out); out.close();
+          android.content.Intent it = new android.content.Intent(this, MainActivity.class).setAction("vn.forma.xexich.UPDATE");
+          android.app.PendingIntent p = android.app.PendingIntent.getActivity(this, 0, it,
+              android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_MUTABLE);
+          ss.commit(p.getIntentSender());
+        }
+      } catch (Exception e) {
+        ui.post(() -> Toast.makeText(this, "Không tải được app: " + e.getMessage(), Toast.LENGTH_LONG).show());
+      }
+    }, "install").start();
+  }
+
+  @Override protected void onNewIntent(android.content.Intent i) {
+    super.onNewIntent(i);
+    if (!"vn.forma.xexich.UPDATE".equals(i.getAction())) return;
+    int st = i.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, -999);
+    if (st == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) {
+      android.content.Intent confirm = i.getParcelableExtra(android.content.Intent.EXTRA_INTENT);
+      if (confirm != null) startActivity(confirm);   // Android hỏi "Cập nhật ứng dụng này?"
+    } else if (st != android.content.pm.PackageInstaller.STATUS_SUCCESS) {
+      Toast.makeText(this, "Cập nhật không xong: " + i.getStringExtra(android.content.pm.PackageInstaller.EXTRA_STATUS_MESSAGE), Toast.LENGTH_LONG).show();
+      updAsked = false;
+    }
+  }
+
   void setStatus(String s, int color) { ui.post(() -> { status.setText(s); status.setTextColor(color); }); }
 
   // ---------------- tìm xe ----------------
@@ -243,6 +312,7 @@ public class MainActivity extends Activity {
           ws = new Ws(host);
           setStatus(host.equals("192.168.4.1") ? "Wi-Fi XeXich-CAM" : "Wi-Fi nhà · " + host, TEAL);
           ui.post(() -> buzz(40));
+          checkUpdate(host);
           String line;
           while (running && (line = ws.read()) != null) onTel(line);
         } catch (IOException e) {
@@ -398,7 +468,7 @@ public class MainActivity extends Activity {
     void post(Bitmap b) { post(() -> { bm = b; invalidate(); }); }
     @Override protected void onDraw(Canvas c) {
       if (bm == null) return;
-      float s = Math.max((float) getWidth() / bm.getWidth(), (float) getHeight() / bm.getHeight());  // tràn màn
+      float s = Math.min((float) getWidth() / bm.getWidth(), (float) getHeight() / bm.getHeight());  // vừa màn, không cắt
       int w = Math.round(bm.getWidth() * s), h = Math.round(bm.getHeight() * s);
       dst.set((getWidth() - w) / 2, (getHeight() - h) / 2, (getWidth() + w) / 2, (getHeight() + h) / 2);
       c.drawBitmap(bm, null, dst, p);

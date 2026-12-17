@@ -16,6 +16,7 @@ endif
 SKETCH = firmware/xe_xich
 
 build:
+	$(if $(filter cam,$(BOARD)),-limited app-android/build.sh)
 	python3 tools/embed_ui.py
 	limited arduino-cli compile --fqbn $(FQBN) --jobs 7 $(EXTRA) --output-dir build/$(BOARD) $(SKETCH)
 upload: build

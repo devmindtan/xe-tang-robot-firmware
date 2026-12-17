@@ -20,6 +20,7 @@
 #include <lwip/sockets.h>
 #include "net.h"
 #include "ui_gz.h"
+#include "apk_bin.h"
 
 static httpd_handle_t web = nullptr;
 static volatile int wsFd = -1;
@@ -51,11 +52,11 @@ static bool camInit() {
   c.pin_d7 = 35; c.pin_d6 = 34; c.pin_d5 = 39; c.pin_d4 = 36;
   c.pin_d3 = 21; c.pin_d2 = 19; c.pin_d1 = 18; c.pin_d0 = 5;
   c.pin_vsync = 25; c.pin_href = 23; c.pin_pclk = 22;
-  c.xclk_freq_hz = 20000000;   // như ví dụ CameraWebServer
+  c.xclk_freq_hz = 30000000;   // 30 MHz như lúc kiểm tra
   c.ledc_timer = LEDC_TIMER_3; c.ledc_channel = LEDC_CHANNEL_7;   // tránh kênh PWM motor
   c.pixel_format = PIXFORMAT_JPEG;
-  c.frame_size = CAM_FRAME;
-  c.jpeg_quality = CAM_QUALITY;
+  c.frame_size = FRAMESIZE_UXGA;   // như code mẫu: khởi tạo khung lớn (bộ đệm đủ to) rồi mới hạ cỡ
+  c.jpeg_quality = 10;
   c.fb_count = psramFound() ? 2 : 1;
   c.fb_location = psramFound() ? CAMERA_FB_IN_PSRAM : CAMERA_FB_IN_DRAM;
   c.grab_mode = CAMERA_GRAB_LATEST;   // luôn lấy khung mới nhất → trễ thấp
@@ -63,6 +64,7 @@ static bool camInit() {
   if (e != ESP_OK) { logLine(String("LỖI  camera 0x") + String(e, HEX)); return false; }
   sensor_t *s = esp_camera_sensor_get();
   if (s) {
+    s->set_framesize(s, CAM_FRAME); s->set_quality(s, CAM_QUALITY);
     s->set_vflip(s, CAM_VFLIP); s->set_hmirror(s, CAM_HMIRROR);
   }
   logLine(String("CAM  cảm biến PID 0x") + String(s ? s->id.PID : 0, HEX) + " · PSRAM " + (psramFound() ? "có" : "KHÔNG"));
@@ -139,6 +141,20 @@ static esp_err_t indexHandler(httpd_req_t *req) {
   httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
   httpd_resp_set_hdr(req, "Cache-Control", "no-store");
   return httpd_resp_send(req, (const char *)UI_GZ, UI_GZ_LEN);
+}
+
+// App Android đi kèm firmware: app hỏi /app-ver, thấy mới hơn thì tải /app.apk về cài
+static esp_err_t appVerHandler(httpd_req_t *req) {
+  httpd_resp_set_type(req, "text/plain");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  char v[12]; snprintf(v, sizeof v, "%d", APK_VER);
+  return httpd_resp_sendstr(req, v);
+}
+static esp_err_t appHandler(httpd_req_t *req) {
+  if (!APK_LEN) { httpd_resp_send_404(req); return ESP_OK; }
+  httpd_resp_set_type(req, "application/vnd.android.package-archive");
+  httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=\"xe-xich.apk\"");
+  return httpd_resp_send(req, (const char *)APK_BIN, APK_LEN);
 }
 
 static esp_err_t logHandler(httpd_req_t *req) {
@@ -238,7 +254,6 @@ void netSetup() {
   WiFi.setSleep(false);   // trễ thấp cho lệnh lái
   // Khi đang vào mạng nhà, Wi-Fi riêng chạy cùng kênh với mạng nhà (ESP32 chỉ có 1 radio).
   WiFi.softAP(WIFI_SSID, WIFI_PASS, home ? WiFi.channel() : WIFI_CHANNEL, 0, 2);
-  WiFi.setTxPower(WIFI_POWER_11dBm);   // phát nhỏ lại: bớt dòng đỉnh làm sụt nguồn camera (đủ cho trong nhà)
   logLine(String("WIFI phát \"") + WIFI_SSID + "\" mật khẩu \"" + WIFI_PASS + "\" → mở http://" + WiFi.softAPIP().toString());
   if (MDNS.begin(MDNS_NAME)) {
     MDNS.addService("http", "tcp", 80);
@@ -268,6 +283,10 @@ void netSetup() {
     httpd_register_uri_handler(web, &ws);
     httpd_uri_t lg = {}; lg.uri = "/log"; lg.method = HTTP_GET; lg.handler = logHandler;
     httpd_register_uri_handler(web, &lg);
+    httpd_uri_t av = {}; av.uri = "/app-ver"; av.method = HTTP_GET; av.handler = appVerHandler;
+    httpd_register_uri_handler(web, &av);
+    httpd_uri_t ap = {}; ap.uri = "/app.apk"; ap.method = HTTP_GET; ap.handler = appHandler;
+    httpd_register_uri_handler(web, &ap);
   } else logLine("LỖI  không mở được web server cổng 80");
 
   // Không ghim lõi 0 (lõi Wi-Fi): để FreeRTOS chọn lõi rảnh, ưu tiên 2 > loop() → video không bị lái xe giành CPU
