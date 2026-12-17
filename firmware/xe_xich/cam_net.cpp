@@ -60,8 +60,15 @@ static bool camInit() {
   c.fb_count = psramFound() ? 2 : 1;
   c.fb_location = psramFound() ? CAMERA_FB_IN_PSRAM : CAMERA_FB_IN_DRAM;
   c.grab_mode = CAMERA_GRAB_LATEST;   // luôn lấy khung mới nhất → trễ thấp
-  esp_err_t e = esp_camera_init(&c);
-  if (e != ESP_OK) { logLine(String("LỖI  camera 0x") + String(e, HEX)); return false; }
+  // Khởi động lại bằng phần mềm (OTA) không cắt điện cảm biến → có khi nó kẹt, init lỗi.
+  // Tắt/bật cảm biến qua chân PWDN (GPIO32) rồi mới init, lỗi thì thử lại tới 3 lần.
+  esp_err_t e = ESP_FAIL;
+  for (int i = 0; i < 3 && e != ESP_OK; i++) {
+    pinMode(32, OUTPUT); digitalWrite(32, HIGH); delay(100); digitalWrite(32, LOW); delay(100);
+    e = esp_camera_init(&c);
+    if (e != ESP_OK) { logLine(String("LỖI  camera 0x") + String(e, HEX) + " (lần " + (i + 1) + ")"); esp_camera_deinit(); }
+  }
+  if (e != ESP_OK) return false;
   sensor_t *s = esp_camera_sensor_get();
   if (s) {
     s->set_framesize(s, CAM_FRAME); s->set_quality(s, CAM_QUALITY);
