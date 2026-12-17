@@ -63,18 +63,30 @@ static bool camInit() {
   // Khởi động lại bằng phần mềm (OTA) không cắt điện cảm biến → có khi nó kẹt, init lỗi.
   // Tắt/bật cảm biến qua chân PWDN (GPIO32) rồi mới init, lỗi thì thử lại tới 3 lần.
   esp_err_t e = ESP_FAIL;
-  for (int i = 0; i < 3 && e != ESP_OK; i++) {
-    pinMode(32, OUTPUT); digitalWrite(32, HIGH); delay(100); digitalWrite(32, LOW); delay(100);
+  for (int i = 0; i < 5 && e != ESP_OK; i++) {
+    pinMode(32, OUTPUT); digitalWrite(32, HIGH); delay(200 + 200 * i);   // tắt cảm biến, lần sau lâu hơn
+    // Giải phóng bus SCCB (I2C) nếu cảm biến đang giữ SDA: nháy SCL 9 lần
+    pinMode(26, INPUT_PULLUP); pinMode(27, OUTPUT_OPEN_DRAIN);
+    for (int k = 0; k < 9; k++) { digitalWrite(27, LOW); delayMicroseconds(10); digitalWrite(27, HIGH); delayMicroseconds(10); }
+    digitalWrite(32, LOW); delay(200);
     e = esp_camera_init(&c);
     if (e != ESP_OK) { logLine(String("LỖI  camera 0x") + String(e, HEX) + " (lần " + (i + 1) + ")"); esp_camera_deinit(); }
   }
-  if (e != ESP_OK) return false;
+  if (e != ESP_OK) {
+    // Vẫn lỗi: khởi động lại cả mạch 1 lần (đếm trong RTC để không lặp mãi)
+    static RTC_NOINIT_ATTR uint32_t camBoots;
+    if (esp_reset_reason() != ESP_RST_SW || camBoots > 2) camBoots = 0;
+    if (++camBoots <= 2) { logLine("LỖI  camera không lên → khởi động lại mạch"); delay(200); ESP.restart(); }
+    return false;
+  }
   sensor_t *s = esp_camera_sensor_get();
   if (s) {
     s->set_framesize(s, CAM_FRAME); s->set_quality(s, CAM_QUALITY);
     s->set_vflip(s, CAM_VFLIP); s->set_hmirror(s, CAM_HMIRROR);
-    s->set_contrast(s, 1); s->set_saturation(s, 1);   // đỡ bạc màu, đỡ mờ đục
-    s->set_ae_level(s, -1);                            // bớt cháy sáng
+    // Màu tự nhiên: giữ tương phản/độ đậm mặc định, bật bù tối góc ống kính, cân trắng tự động
+    s->set_contrast(s, 0); s->set_saturation(s, 0);
+    s->set_lenc(s, 0); s->set_whitebal(s, 1); s->set_awb_gain(s, 1); s->set_wb_mode(s, 0);
+    s->set_ae_level(s, 0);
   }
   logLine(String("CAM  cảm biến PID 0x") + String(s ? s->id.PID : 0, HEX) + " · PSRAM " + (psramFound() ? "có" : "KHÔNG"));
   uint32_t t = millis();
